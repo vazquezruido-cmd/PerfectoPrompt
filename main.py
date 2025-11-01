@@ -186,61 +186,39 @@ def extraer_sexo(texto):
     return None
 
 def extraer_nombre(texto):
-    """Intenta extraer el nombre completo del documento con múltiples estrategias"""
-    lineas = texto.strip().split('\n')
+    """Intenta extraer el nombre completo del documento"""
     texto_upper = texto.upper()
+    lineas = texto.strip().split('\n')
     
-    # Estrategia 1: Buscar después de palabras clave específicas
-    patrones_con_etiqueta = [
-        r'(?:NOMBRE\s*COMPLETO|NOMBRE)[\s:\.]+([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑa-záéíóúñ\s]{8,60})',
-        r'(?:APELLIDOS?)[\s:\.]+([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑa-záéíóúñ\s]{5,60})',
-        r'(?:TITULAR|PROPIETARIO)[\s:\.]+([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑa-záéíóúñ\s]{8,60})',
-    ]
+    # Palabras a excluir
+    excluir = ['IDENTIFICACION', 'CREDENCIAL', 'ELECTOR', 'INE', 'IFE', 'MEXICO', 'ESTADOS', 
+               'UNIDOS', 'DOMICILIO', 'VIGENCIA', 'CURP', 'RFC', 'FECHA', 'NACIMIENTO', 
+               'CLAVE', 'ELECTORAL', 'SEXO', 'EDAD', 'PARA', 'VOTAR', 'ANIO', 'REGISTRO']
     
-    for patron in patrones_con_etiqueta:
-        match = re.search(patron, texto_upper)
-        if match:
-            nombre = match.group(1).strip()
-            nombre = re.sub(r'[^A-ZÁÉÍÓÚÑ\s]', '', nombre).strip()
-            if len(nombre) > 8 and not re.search(r'\d', nombre):
-                print(f"✓ Nombre encontrado (estrategia 1): {nombre}")
-                return nombre.title()
-    
-    # Estrategia 2: Buscar antes de CURP
-    patron_antes_curp = r'([A-ZÁÉÍÓÚÑ]{3,}\s+[A-ZÁÉÍÓÚÑ]{3,}(?:\s+[A-ZÁÉÍÓÚÑ]{3,})?)\s*(?:CURP|C\.U\.R\.P|RFC)'
-    match = re.search(patron_antes_curp, texto_upper)
+    # Estrategia 1: Buscar con etiqueta NOMBRE
+    patron = r'(?:NOMBRE)[\s:\.]+([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑa-záéíóúñ\s]{8,60})'
+    match = re.search(patron, texto_upper)
     if match:
-        nombre = match.group(1).strip()
-        nombre = re.sub(r'[^A-ZÁÉÍÓÚÑ\s]', '', nombre).strip()
-        palabras_excluir = ['IDENTIFICACION', 'CREDENCIAL', 'ELECTOR', 'MEXICO', 'DOMICILIO', 'VIGENCIA']
-        if len(nombre) > 8 and not any(excluir in nombre for excluir in palabras_excluir):
-            print(f"✓ Nombre encontrado (antes de CURP): {nombre}")
+        nombre = re.sub(r'[^A-ZÁÉÍÓÚÑ\s]', '', match.group(1)).strip()
+        if len(nombre) > 8 and not any(e in nombre for e in excluir):
             return nombre.title()
     
-    # Estrategia 3: Buscar líneas con 2-4 palabras en mayúsculas (nombre típico)
-    for i, linea in enumerate(lineas):
-        linea_limpia = linea.strip()
-        if len(linea_limpia) < 10:
-            continue
-        
-        # Extraer solo palabras alfabéticas
-        palabras = re.findall(r'[A-ZÁÉÍÓÚÑ]{3,}', linea_limpia.upper())
-        
-        if 2 <= len(palabras) <= 4:
-            nombre_candidato = ' '.join(palabras)
-            palabras_excluir = ['IDENTIFICACION', 'CREDENCIAL', 'PARA', 'VOTAR', 'ELECTOR', 
-                              'INE', 'IFE', 'MEXICO', 'ESTADOS', 'UNIDOS', 'MEXICANOS',
-                              'CURP', 'RFC', 'DOMICILIO', 'VIGENCIA', 'FECHA', 'NACIMIENTO',
-                              'CLAVE', 'ELECTORAL', 'SEXO', 'EDAD', 'ANIO', 'REGISTRO']
-            
-            # Verificar que no contenga palabras excluidas y no tenga números
-            if (not any(excluir in nombre_candidato for excluir in palabras_excluir) and 
-                not re.search(r'\d', nombre_candidato) and 
-                len(nombre_candidato) > 10):
-                print(f"✓ Nombre encontrado (línea completa): {nombre_candidato}")
-                return nombre_candidato.title()
+    # Estrategia 2: Buscar antes de CURP (2-4 palabras)
+    patron = r'([A-ZÁÉÍÓÚÑ]{3,}\s+[A-ZÁÉÍÓÚÑ]{3,}(?:\s+[A-ZÁÉÍÓÚÑ]{3,})?)\s*CURP'
+    match = re.search(patron, texto_upper)
+    if match:
+        nombre = re.sub(r'[^A-ZÁÉÍÓÚÑ\s]', '', match.group(1)).strip()
+        if len(nombre) > 8 and not any(e in nombre for e in excluir):
+            return nombre.title()
     
-    print("✗ No se pudo extraer nombre")
+    # Estrategia 3: Buscar línea con 2-3 palabras mayúsculas
+    for linea in lineas:
+        palabras = re.findall(r'[A-ZÁÉÍÓÚÑ]{3,}', linea.upper())
+        if 2 <= len(palabras) <= 3:
+            nombre = ' '.join(palabras)
+            if len(nombre) > 10 and not any(e in nombre for e in excluir):
+                return nombre.title()
+    
     return None
 
 def extraer_direccion(texto):
@@ -266,52 +244,31 @@ def detectar_tipo_documento(texto):
         return 'Otro'
 
 def extraer_curp(texto):
-    """Extrae CURP - 18 caracteres alfanuméricos con limpieza de errores OCR"""
+    """Extrae CURP - 18 caracteres alfanuméricos"""
     texto_upper = texto.upper()
-    
-    # Limpiar espacios y caracteres especiales que OCR puede insertar
     texto_limpio = re.sub(r'[\s\-\._]', '', texto_upper)
     
-    # Estrategia 1: Buscar cerca de la palabra CURP (con espacios permitidos)
-    patron_con_label = r'(?:CURP|C\.U\.R\.P)[\s:\.\-]*([A-Z0-9\s\-]{18,25})'
-    match = re.search(patron_con_label, texto_upper)
+    # Buscar cerca de etiqueta CURP
+    patron_label = r'(?:CURP|C\.U\.R\.P)[\s:\.\-]*([A-Z0-9\s\-]{18,25})'
+    match = re.search(patron_label, texto_upper)
     if match:
-        curp_candidato = match.group(1).strip()
-        # Limpiar espacios del candidato
-        curp_candidato = re.sub(r'[\s\-\._]', '', curp_candidato)
-        # Validar formato básico (18 caracteres exactos)
-        if len(curp_candidato) == 18 and re.match(r'^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]{2}$', curp_candidato):
-            print(f"✓ CURP encontrado (con etiqueta): {curp_candidato}")
-            return curp_candidato
+        curp = re.sub(r'[\s\-\._]', '', match.group(1))
+        if len(curp) == 18 and re.match(r'^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]{2}$', curp):
+            return curp
     
-    # Estrategia 2: Buscar patrón exacto de CURP en texto limpio
-    patron_curp = r'[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]{2}'
-    match = re.search(patron_curp, texto_limpio)
+    # Buscar patrón exacto CURP: 4 letras + 6 dígitos + H/M + 5 letras + 2 alfanuméricos
+    patron = r'[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]{2}'
+    match = re.search(patron, texto_limpio)
     if match:
-        print(f"✓ CURP encontrado (patrón exacto): {match.group(0)}")
         return match.group(0)
     
-    # Estrategia 3: Buscar líneas que contengan 18 caracteres alfanuméricos consecutivos
-    lineas = texto_upper.split('\n')
-    for linea in lineas:
+    # Buscar línea por línea
+    for linea in texto_upper.split('\n'):
         linea_limpia = re.sub(r'[\s\-\._]', '', linea)
-        # Buscar 18 caracteres alfanuméricos que empiecen con 4 letras
-        patron_tolerante = r'[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]{2}'
-        match = re.search(patron_tolerante, linea_limpia)
+        match = re.search(patron, linea_limpia)
         if match:
-            print(f"✓ CURP encontrado (por línea): {match.group(0)}")
             return match.group(0)
     
-    # Estrategia 4: Búsqueda más permisiva (cualquier secuencia de 18 caracteres alfanuméricos)
-    patron_muy_tolerante = r'[A-Z]{4}[A-Z0-9]{14}'
-    matches = re.findall(patron_muy_tolerante, texto_limpio)
-    for candidato in matches:
-        # Verificar que tenga dígitos en las posiciones correctas (fecha)
-        if re.match(r'^[A-Z]{4}\d{6}', candidato):
-            print(f"✓ CURP encontrado (tolerante): {candidato}")
-            return candidato
-    
-    print("✗ No se pudo extraer CURP")
     return None
 
 def extraer_rfc(texto):
@@ -493,80 +450,48 @@ def procesar_ocr(imagen_path):
         # Leer imagen
         img = cv2.imread(imagen_path)
         
-        # Preprocesamiento de imagen para mejorar OCR - Estrategia múltiple
+        # Preprocesamiento optimizado y rápido
         gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
         
-        # Crear múltiples versiones preprocesadas
-        # Versión 1: Con ecualización de histograma y denoising
-        gray_v1 = gray.copy()
-        gray_v1 = cv2.equalizeHist(gray_v1)
-        gray_v1 = cv2.fastNlMeansDenoising(gray_v1, None, 10, 7, 21)
-        gray_v1 = cv2.threshold(gray_v1, 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)[1]
+        # Aplicar CLAHE para mejor contraste
+        clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8,8))
+        gray = clahe.apply(gray)
         
-        # Versión 2: Binarización adaptativa (mejor para iluminación irregular)
-        gray_v2 = gray.copy()
-        gray_v2 = cv2.GaussianBlur(gray_v2, (5, 5), 0)
-        gray_v2 = cv2.adaptiveThreshold(gray_v2, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, 
-                                        cv2.THRESH_BINARY, 11, 2)
+        # Reducir ruido con filtro bilateral (más rápido que fastNlMeans)
+        gray = cv2.bilateralFilter(gray, 5, 75, 75)
         
-        # Versión 3: Con aumento de contraste CLAHE
-        gray_v3 = gray.copy()
-        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8,8))
-        gray_v3 = clahe.apply(gray_v3)
-        gray_v3 = cv2.threshold(gray_v3, 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)[1]
+        # Binarización OTSU
+        gray = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)[1]
         
-        # Redimensionar todas las versiones
+        # Escalar 2x para mejor OCR
         height, width = gray.shape
-        scale_factor = 2
-        new_size = (width * scale_factor, height * scale_factor)
+        gray = cv2.resize(gray, (width * 2, height * 2), interpolation=cv2.INTER_CUBIC)
         
-        gray_v1 = cv2.resize(gray_v1, new_size, interpolation=cv2.INTER_CUBIC)
-        gray_v2 = cv2.resize(gray_v2, new_size, interpolation=cv2.INTER_CUBIC)
-        gray_v3 = cv2.resize(gray_v3, new_size, interpolation=cv2.INTER_CUBIC)
+        # Convertir a PIL
+        pil_img = Image.fromarray(gray)
         
-        # Intentar OCR con cada versión y combinar resultados
-        textos = []
-        configs = [
-            r'--oem 3 --psm 6',  # Asume bloque de texto uniforme
-            r'--oem 3 --psm 4',  # Columna de texto
-            r'--oem 3 --psm 3',  # Automático
-        ]
+        # Configuración optimizada de Tesseract
+        custom_config = r'--oem 3 --psm 6'
         
-        for gray_version in [gray_v1, gray_v2, gray_v3]:
-            pil_img = Image.fromarray(gray_version)
-            for config in configs:
-                try:
-                    texto = pytesseract.image_to_string(pil_img, lang='spa+eng', config=config)
-                    if texto.strip():
-                        textos.append(texto)
-                except:
-                    continue
+        # Extraer texto (una sola vez)
+        texto_completo = pytesseract.image_to_string(pil_img, lang='spa+eng', config=custom_config)
         
-        # Usar la versión con mejor resultado (más texto reconocido)
-        texto_completo = max(textos, key=len) if textos else ""
+        # Obtener datos con confianza
+        data = pytesseract.image_to_data(pil_img, lang='spa+eng', output_type=pytesseract.Output.DICT, config=custom_config)
         
-        # También combinar todos los textos para mayor cobertura
-        texto_combinado = '\n'.join(textos)
-        
-        # Log para debugging
-        print(f"\n=== DEBUG OCR ===")
-        print(f"Total versiones procesadas: {len(textos)}")
-        print(f"Texto más largo tiene {len(texto_completo)} caracteres")
-        print(f"Texto combinado tiene {len(texto_combinado)} caracteres")
-        print(f"\n=== PREVIEW TEXTO OCR ===")
-        print(texto_completo[:500] if len(texto_completo) > 500 else texto_completo)
-        print(f"\n===================\n")
-        
-        # Usar la mejor versión para análisis de datos
-        pil_img_final = Image.fromarray(gray_v1)
-        data = pytesseract.image_to_data(pil_img_final, lang='spa+eng', output_type=pytesseract.Output.DICT)
-        
-        # Calcular confianza promedio (solo valores > 0)
+        # Calcular confianza promedio
         confidences = [int(conf) for conf in data['conf'] if int(conf) > 0]
         confidence_promedio = sum(confidences) / len(confidences) if confidences else 0
         
-        # Usar texto combinado para mejor extracción (más cobertura)
-        texto_para_extraccion = texto_combinado if len(texto_combinado) > len(texto_completo) else texto_completo
+        # Log simplificado
+        print(f"\n=== OCR COMPLETO ===")
+        print(f"Caracteres extraídos: {len(texto_completo)}")
+        print(f"Confianza: {confidence_promedio:.1f}%")
+        print(f"Preview:\n{texto_completo[:300]}...")
+        print(f"===================\n")
+        
+        # Usar el texto extraído
+        texto_para_extraccion = texto_completo
         
         # Extraer componentes de dirección detallados
         componentes_dir = extraer_componentes_direccion(texto_para_extraccion)
