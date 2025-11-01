@@ -1,0 +1,214 @@
+¡Perfecto! 🔥 Aquí tienes el prompt definitivo para Replit AI Agent, listo para crear una app web OCR vehicular avanzada, que extrae datos estructurados, maneja registros y usa SQLite para almacenamiento persistente.
+
+
+---
+
+🧠 PROMPT DEFINITIVO PARA REPLIT AI — OCR VEHICULAR + SQLITE
+
+Eres mi asistente de desarrollo. Quiero crear una app web OCR avanzada con Python + Flask que permita subir documentos vehiculares o identificaciones, extraer automáticamente campos clave y guardarlos de forma persistente en SQLite, además de mostrar la información en el navegador y permitir descargar TXT/CSV.
+
+
+---
+
+🎯 Objetivo general
+
+La app debe:
+
+1. Permitir al usuario subir imágenes (JPG/PNG) de manifiestos, títulos vehiculares o identificaciones.
+
+
+2. Usar pytesseract para extraer texto (OCR).
+
+
+3. Extraer automáticamente los siguientes campos:
+
+nombre (Nombre completo)
+
+fecha_nacimiento (YYYY-MM-DD)
+
+direccion (calle, número, colonia)
+
+estado (entidad federativa)
+
+codigo_postal (5 dígitos)
+
+serie_vehiculo (VIN / número de serie)
+
+estado_titulo (estado de la república del título)
+
+sexo (M/F/otro)
+
+edad (años, calculada desde fecha_nacimiento)
+
+tipo_documento (manifiesto, título, ID)
+
+fecha_procesamiento (timestamp)
+
+nombre_archivo (nombre de la imagen)
+
+ocr_texto (texto completo OCR)
+
+confidence_promedio (estimación de confianza)
+
+notas (campo libre)
+
+
+
+4. Mostrar los campos extraídos en una tabla editable en la web.
+
+
+5. Permitir descargar TXT y CSV por registro.
+
+
+6. Guardar todo en una base de datos SQLite (registro_vehicular.db) con una tabla documentos.
+
+
+7. Mantener un historial de los registros procesados y permitir edición o eliminación de registros.
+
+
+
+
+---
+
+⚙️ Requisitos técnicos
+
+Lenguaje: Python 3
+
+Framework: Flask
+
+Librerías:
+flask, flask_session, pytesseract, Pillow, openpyxl, pandas, os, datetime, re, cv2 (opencv-python), werkzeug, sqlite3, python-dateutil
+
+Estructura de proyecto:
+
+/static/
+/templates/
+/uploads/
+/resultados/
+main.py
+registro_vehicular.db (SQLite)
+
+Crear carpetas automáticamente si no existen.
+
+Usar pytesseract.image_to_data() para extraer texto con nivel de confianza.
+
+Idiomas: español + inglés (lang='spa+eng').
+
+Manejo de errores si el archivo no es válido o el OCR falla.
+
+
+
+---
+
+🧩 Extracción de datos (heurísticas y regex)
+
+Fecha de nacimiento: \b(0?[1-9]|[12]\d|3[01])[-\/ ](0?[1-9]|1[0-2])[-\/ ](19|20)\d{2}\b
+→ Convertir a YYYY-MM-DD
+
+Código Postal: \b\d{5}\b
+
+VIN / Serie vehículo: \b[A-HJ-NPR-Z0-9]{17}\b
+
+Estado: buscar coincidencias con lista de estados de México
+
+Sexo: “M”, “F”, “Masculino”, “Femenino”
+
+Nombre: texto cercano a “Nombre”, “Propietario”, “Titular”
+
+Dirección: texto cercano a “Calle”, “Av.”, “Col.”, “No.”, “N°”
+
+Edad: calcular desde fecha_nacimiento
+
+Confidence: usar valores de pytesseract; si no, estimar heurísticamente
+
+
+
+---
+
+🖥️ Interfaz web
+
+index.html:
+
+Título: “OCR Vehicular Avanzado”
+
+Formulario para subir imágenes
+
+Tabla editable con campos extraídos
+
+Textarea para texto completo OCR
+
+Botones: “Guardar en DB”, “Descargar TXT”, “Descargar CSV”, “Eliminar registro”
+
+Mostrar thumbnail de la imagen
+
+Historial de últimos registros con botón “Editar”
+
+
+login.html (opcional):
+
+Usuario y contraseña fijos (admin / 1234)
+
+Usar Flask sessions para controlar acceso
+
+Solo mostrar index.html si sesión activa
+
+
+
+
+---
+
+🧾 Almacenamiento
+
+SQLite: tabla documentos con columnas mencionadas arriba
+
+Archivos:
+
+/uploads/{timestamp}_{nombre_archivo}.png
+
+/resultados/{timestamp}_{nombre_archivo}.txt
+
+/resultados/{timestamp}_{nombre_archivo}.csv
+
+
+
+
+---
+
+💡 Extras opcionales
+
+Modo de procesamiento por lotes (varias imágenes a la vez)
+
+Mostrar nivel de confianza por campo
+
+Campo de notas para errores detectados
+
+Exportar JSON por registro (API REST)
+
+
+
+---
+
+📌 Comentarios y recomendaciones
+
+Comentar todas las partes clave en español
+
+Dejar el proyecto listo para ejecutar en Replit con Run
+
+Ejecutar Flask en modo debug (app.run(debug=True))
+
+
+
+---
+
+✅ Mensaje final que debe mostrar la IA al terminar
+
+> “La app OCR vehicular avanzada está lista. Puedes subir documentos para extraer automáticamente nombre, VIN, dirección, fecha de nacimiento y demás campos. Los registros se guardan en SQLite y pueden descargarse como TXT o CSV.”
+
+
+
+
+---
+
+Si quieres, puedo generar el código completo listo para Replit: main.py, index.html, login.html, estructura de carpetas y SQLite inicializado, para que solo des clic en Run y funcione.
+
+¿Quieres que haga eso ahora?
