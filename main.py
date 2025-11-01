@@ -612,6 +612,13 @@ def procesar_ocr(imagen_path):
         print(texto_completo[:500])
         print(f"========================\n")
         
+        # Log de campos extraídos
+        print(f"\n=== CAMPOS EXTRAÍDOS ===")
+        print(f"Nombre: {extraer_nombre(texto_para_extraccion)}")
+        print(f"CURP: {extraer_curp(texto_para_extraccion)}")
+        print(f"Estado: {extraer_estado(texto_para_extraccion)}")
+        print(f"========================\n")
+        
         # Usar el texto extraído
         texto_para_extraccion = texto_completo
         
@@ -718,36 +725,43 @@ def upload_file():
         conn = sqlite3.connect('registro_vehicular.db')
         cursor = conn.cursor()
         
-        cursor.execute('''
-            INSERT INTO documentos 
-            (nombre, fecha_nacimiento, direccion, estado, codigo_postal, 
-             serie_vehiculo, estado_titulo, sexo, edad, tipo_documento, 
-             fecha_procesamiento, nombre_archivo, ocr_texto, confidence_promedio, notas,
-             curp, rfc, folio, placa, modelo_vehiculo, marca_vehiculo, color_vehiculo,
-             anio_vehiculo, numero_motor, numero_licencia, vigencia, fecha_expedicion,
-             nacionalidad, lugar_nacimiento, estatura, peso, tipo_sangre, ocupacion,
-             calle, numero_exterior, numero_interior, colonia, municipio, entidad_federativa, observaciones)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ''', (
-            campos['nombre'], campos['fecha_nacimiento'], campos['direccion'],
-            campos['estado'], campos['codigo_postal'], campos['serie_vehiculo'],
-            campos['estado_titulo'], campos['sexo'], campos['edad'],
-            campos['tipo_documento'], campos['fecha_procesamiento'],
-            campos['nombre_archivo'], campos['ocr_texto'],
-            campos['confidence_promedio'], campos['notas'],
-            campos['curp'], campos['rfc'], campos['folio'], campos['placa'],
-            campos['modelo_vehiculo'], campos['marca_vehiculo'], campos['color_vehiculo'],
-            campos['anio_vehiculo'], campos['numero_motor'], campos['numero_licencia'],
-            campos['vigencia'], campos['fecha_expedicion'], campos['nacionalidad'],
-            campos['lugar_nacimiento'], campos['estatura'], campos['peso'],
-            campos['tipo_sangre'], campos['ocupacion'], campos['calle'],
-            campos['numero_exterior'], campos['numero_interior'], campos['colonia'],
-            campos['municipio'], campos['entidad_federativa'], campos['observaciones']
-        ))
-        
-        registro_id = cursor.lastrowid
-        conn.commit()
-        conn.close()
+        try:
+            cursor.execute('''
+                INSERT INTO documentos 
+                (nombre, fecha_nacimiento, direccion, estado, codigo_postal, 
+                 serie_vehiculo, estado_titulo, sexo, edad, tipo_documento, 
+                 fecha_procesamiento, nombre_archivo, ocr_texto, confidence_promedio, notas,
+                 curp, rfc, folio, placa, modelo_vehiculo, marca_vehiculo, color_vehiculo,
+                 anio_vehiculo, numero_motor, numero_licencia, vigencia, fecha_expedicion,
+                 nacionalidad, lugar_nacimiento, estatura, peso, tipo_sangre, ocupacion,
+                 calle, numero_exterior, numero_interior, colonia, municipio, entidad_federativa, observaciones)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ''', (
+                campos['nombre'], campos['fecha_nacimiento'], campos['direccion'],
+                campos['estado'], campos['codigo_postal'], campos['serie_vehiculo'],
+                campos['estado_titulo'], campos['sexo'], campos['edad'],
+                campos['tipo_documento'], campos['fecha_procesamiento'],
+                campos['nombre_archivo'], campos['ocr_texto'],
+                campos['confidence_promedio'], campos['notas'],
+                campos['curp'], campos['rfc'], campos['folio'], campos['placa'],
+                campos['modelo_vehiculo'], campos['marca_vehiculo'], campos['color_vehiculo'],
+                campos['anio_vehiculo'], campos['numero_motor'], campos['numero_licencia'],
+                campos['vigencia'], campos['fecha_expedicion'], campos['nacionalidad'],
+                campos['lugar_nacimiento'], campos['estatura'], campos['peso'],
+                campos['tipo_sangre'], campos['ocupacion'], campos['calle'],
+                campos['numero_exterior'], campos['numero_interior'], campos['colonia'],
+                campos['municipio'], campos['entidad_federativa'], campos['observaciones']
+            ))
+            
+            registro_id = cursor.lastrowid
+            conn.commit()
+            
+        except sqlite3.Error as e:
+            conn.rollback()
+            print(f"❌ Error SQL: {e}")
+            return jsonify({'error': f'Error al guardar en base de datos: {str(e)}'}), 500
+        finally:
+            conn.close()
         
         # Retornar datos extraídos con el ID del registro
         campos['id'] = registro_id
