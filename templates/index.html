@@ -332,19 +332,25 @@
             formData.append('file', fileInput.files[0]);
             
             statusDiv.className = 'status-message info';
-            statusDiv.textContent = '🔄 Procesando imagen con OCR... Extrayendo TODA la información visible...';
+            statusDiv.textContent = '🔄 Procesando OCR... por favor espere...';
             
             try {
-                const response = await fetch('/upload', {
+                // Timeout de 30 segundos
+                const timeoutPromise = new Promise((_, reject) => 
+                    setTimeout(() => reject(new Error('Tiempo de espera agotado')), 30000)
+                );
+                
+                const fetchPromise = fetch('/upload', {
                     method: 'POST',
                     body: formData
                 });
                 
+                const response = await Promise.race([fetchPromise, timeoutPromise]);
                 const data = await response.json();
                 
                 if (response.ok) {
                     statusDiv.className = 'status-message success';
-                    statusDiv.textContent = '✅ OCR procesado exitosamente - Información completa extraída';
+                    statusDiv.textContent = '✅ OCR completado';
                     
                     mostrarDatos(data);
                     currentRecordId = data.id;
@@ -354,7 +360,7 @@
                 }
             } catch (error) {
                 statusDiv.className = 'status-message error';
-                statusDiv.textContent = '❌ Error al procesar: ' + error.message;
+                statusDiv.textContent = '❌ Error: ' + error.message + '. Intente con una imagen más pequeña.';
             }
         });
 
