@@ -189,17 +189,22 @@ def extraer_nombre(texto):
     """Intenta extraer el nombre completo del documento"""
     # Buscar patrones cerca de palabras clave
     patrones = [
-        r'(?:NOMBRE|NAME|TITULAR|PROPIETARIO)[:\s]+([A-ZÁÉÍÓÚÑ\s]{5,50})',
-        r'([A-ZÁÉÍÓÚÑ]+\s+[A-ZÁÉÍÓÚÑ]+\s+[A-ZÁÉÍÓÚÑ]+)'  # Tres palabras en mayúsculas
+        r'(?:NOMBRE|NAME|TITULAR|PROPIETARIO)[\s:]+([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ\s]{4,50})',
+        r'(?:APELLIDO|APELLIDOS)[\s:]+([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ\s]{4,50})',
+        r'\n([A-ZÁÉÍÓÚÑ]{3,}\s+[A-ZÁÉÍÓÚÑ]{3,}\s+[A-ZÁÉÍÓÚÑ]{3,})\n',  # Tres palabras en mayúsculas en línea separada
+        r'([A-ZÁÉÍÓÚÑ]{3,}\s+[A-ZÁÉÍÓÚÑ]{3,}\s+[A-ZÁÉÍÓÚÑ]{3,})\s*(?:CURP|RFC|FECHA)',  # Antes de CURP/RFC
     ]
     
     for patron in patrones:
         match = re.search(patron, texto.upper())
         if match:
             nombre = match.group(1).strip()
-            # Validar que no sea muy corto
-            if len(nombre) > 5:
-                return nombre.title()
+            # Validar que no sea muy corto y que no contenga números
+            if len(nombre) > 5 and not re.search(r'\d', nombre):
+                # Limpiar caracteres extraños
+                nombre = re.sub(r'[^A-ZÁÉÍÓÚÑ\s]', '', nombre)
+                if len(nombre.strip()) > 5:
+                    return nombre.strip().title()
     return None
 
 def extraer_direccion(texto):
@@ -226,6 +231,13 @@ def detectar_tipo_documento(texto):
 
 def extraer_curp(texto):
     """Extrae CURP - 18 caracteres alfanuméricos"""
+    # Primero buscar cerca de la palabra CURP
+    patron_con_label = r'(?:CURP|C\.U\.R\.P\.?)[\s:]+([A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]{2})'
+    match = re.search(patron_con_label, texto.upper())
+    if match:
+        return match.group(1)
+    
+    # Si no, buscar patrón de CURP en todo el texto
     patron_curp = r'\b[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]{2}\b'
     match = re.search(patron_curp, texto.upper())
     return match.group(0) if match else None
@@ -411,13 +423,29 @@ def procesar_ocr(imagen_path):
         
         # Preprocesamiento de imagen para mejorar OCR
         gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        
+        # Aplicar múltiples técnicas de preprocesamiento
+        # 1. Aumentar contraste
+        gray = cv2.equalizeHist(gray)
+        
+        # 2. Reducir ruido
+        gray = cv2.fastNlMeansDenoising(gray, None, 10, 7, 21)
+        
+        # 3. Binarización OTSU
         gray = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)[1]
+        
+        # 4. Redimensionar para mejorar OCR (escalar 2x)
+        height, width = gray.shape
+        gray = cv2.resize(gray, (width * 2, height * 2), interpolation=cv2.INTER_CUBIC)
         
         # Convertir a PIL Image
         pil_img = Image.fromarray(gray)
         
+        # Configuración personalizada de tesseract para mejor extracción
+        custom_config = r'--oem 3 --psm 6'
+        
         # Extraer texto completo con pytesseract (español e inglés)
-        texto_completo = pytesseract.image_to_string(pil_img, lang='spa+eng')
+        texto_completo = pytesseract.image_to_string(pil_img, lang='spa+eng', config=custom_config)
         
         # Extraer datos estructurados con información de confianza
         data = pytesseract.image_to_data(pil_img, lang='spa+eng', output_type=pytesseract.Output.DICT)
@@ -825,5 +853,5 @@ def get_record(id):
     return jsonify(campos)
 
 if __name__ == '__main__':
-    # Ejecutar Flask en modo debug en puerto 5000
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    # Ejecutar Flask en modo debug en puerto 8080
+    app.run(host='0.0.0.0', port=8080, debug=True)
