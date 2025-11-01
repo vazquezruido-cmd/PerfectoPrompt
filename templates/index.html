@@ -3,18 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>OCR Vehicular Avanzado</title>
+    <title>OCR Vehicular Avanzado - Extracción Completa</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
     <div class="container">
         <header>
             <h1>🚗 OCR Vehicular Avanzado</h1>
-            <p class="subtitle">Extracción automática de datos de documentos vehiculares e identificaciones</p>
+            <p class="subtitle">Extracción automática completa de TODA la información visible en documentos</p>
         </header>
 
         <div class="upload-section">
-            <h2>Subir Documento</h2>
+            <h2>📤 Subir Documento</h2>
             <form id="uploadForm" enctype="multipart/form-data">
                 <div class="file-input-wrapper">
                     <input type="file" id="fileInput" name="file" accept=".jpg,.jpeg,.png" required>
@@ -28,101 +28,221 @@
         </div>
 
         <div id="resultsSection" class="results-section" style="display: none;">
-            <h2>Datos Extraídos</h2>
+            <h2>📝 Información Extraída Completa</h2>
             
-            <div class="data-grid">
-                <div class="form-group">
-                    <label>ID:</label>
-                    <input type="text" id="id" readonly class="readonly">
+            <div class="tabs">
+                <button class="tab-button active" onclick="openTab(event, 'documento')">📄 Documento</button>
+                <button class="tab-button" onclick="openTab(event, 'personales')">👤 Datos Personales</button>
+                <button class="tab-button" onclick="openTab(event, 'direccion')">🏠 Dirección</button>
+                <button class="tab-button" onclick="openTab(event, 'vehiculo')">🚗 Datos Vehiculares</button>
+                <button class="tab-button" onclick="openTab(event, 'ocr')">📋 OCR Completo</button>
+            </div>
+
+            <div id="documento" class="tab-content" style="display: block;">
+                <h3>Información del Documento</h3>
+                <div class="data-grid">
+                    <div class="form-group">
+                        <label>ID Registro:</label>
+                        <input type="text" id="id" readonly class="readonly">
+                    </div>
+                    <div class="form-group">
+                        <label>Tipo de Documento:</label>
+                        <select id="tipo_documento">
+                            <option value="Otro">Otro</option>
+                            <option value="Manifiesto">Manifiesto</option>
+                            <option value="Título Vehicular">Título Vehicular</option>
+                            <option value="Identificación">Identificación</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Folio:</label>
+                        <input type="text" id="folio" placeholder="Número de folio">
+                    </div>
+                    <div class="form-group">
+                        <label>Fecha de Expedición:</label>
+                        <input type="text" id="fecha_expedicion" placeholder="DD/MM/YYYY">
+                    </div>
+                    <div class="form-group">
+                        <label>Vigencia:</label>
+                        <input type="text" id="vigencia" placeholder="Fecha de vencimiento">
+                    </div>
+                    <div class="form-group">
+                        <label>Confianza OCR:</label>
+                        <input type="text" id="confidence_promedio" readonly class="readonly">
+                    </div>
+                    <div class="form-group">
+                        <label>Fecha de Procesamiento:</label>
+                        <input type="text" id="fecha_procesamiento" readonly class="readonly">
+                    </div>
+                    <div class="form-group">
+                        <label>Archivo:</label>
+                        <input type="text" id="nombre_archivo" readonly class="readonly">
+                    </div>
                 </div>
-                
-                <div class="form-group">
-                    <label>Nombre Completo:</label>
-                    <input type="text" id="nombre" placeholder="Nombre completo">
+            </div>
+
+            <div id="personales" class="tab-content">
+                <h3>Datos Personales e Identificación</h3>
+                <div class="data-grid">
+                    <div class="form-group full-width">
+                        <label>Nombre Completo:</label>
+                        <input type="text" id="nombre" placeholder="Nombre completo">
+                    </div>
+                    <div class="form-group">
+                        <label>CURP:</label>
+                        <input type="text" id="curp" placeholder="18 caracteres" maxlength="18">
+                    </div>
+                    <div class="form-group">
+                        <label>RFC:</label>
+                        <input type="text" id="rfc" placeholder="13 caracteres" maxlength="13">
+                    </div>
+                    <div class="form-group">
+                        <label>Fecha de Nacimiento:</label>
+                        <input type="date" id="fecha_nacimiento" placeholder="YYYY-MM-DD">
+                    </div>
+                    <div class="form-group">
+                        <label>Edad:</label>
+                        <input type="number" id="edad" placeholder="Años">
+                    </div>
+                    <div class="form-group">
+                        <label>Sexo:</label>
+                        <select id="sexo">
+                            <option value="">Seleccionar</option>
+                            <option value="M">M - Masculino</option>
+                            <option value="F">F - Femenino</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Nacionalidad:</label>
+                        <input type="text" id="nacionalidad" placeholder="Nacionalidad">
+                    </div>
+                    <div class="form-group full-width">
+                        <label>Lugar de Nacimiento:</label>
+                        <input type="text" id="lugar_nacimiento" placeholder="Ciudad, Estado">
+                    </div>
+                    <div class="form-group">
+                        <label>Estatura:</label>
+                        <input type="text" id="estatura" placeholder="CM">
+                    </div>
+                    <div class="form-group">
+                        <label>Peso:</label>
+                        <input type="text" id="peso" placeholder="KG">
+                    </div>
+                    <div class="form-group">
+                        <label>Tipo de Sangre:</label>
+                        <input type="text" id="tipo_sangre" placeholder="O+, A+, etc.">
+                    </div>
+                    <div class="form-group">
+                        <label>Ocupación:</label>
+                        <input type="text" id="ocupacion" placeholder="Ocupación">
+                    </div>
+                    <div class="form-group">
+                        <label>Número de Licencia:</label>
+                        <input type="text" id="numero_licencia" placeholder="Número de licencia">
+                    </div>
                 </div>
-                
-                <div class="form-group">
-                    <label>Fecha de Nacimiento:</label>
-                    <input type="date" id="fecha_nacimiento" placeholder="YYYY-MM-DD">
+            </div>
+
+            <div id="direccion" class="tab-content">
+                <h3>Dirección Completa</h3>
+                <div class="data-grid">
+                    <div class="form-group full-width">
+                        <label>Calle:</label>
+                        <input type="text" id="calle" placeholder="Nombre de la calle">
+                    </div>
+                    <div class="form-group">
+                        <label>Número Exterior:</label>
+                        <input type="text" id="numero_exterior" placeholder="No. Ext.">
+                    </div>
+                    <div class="form-group">
+                        <label>Número Interior:</label>
+                        <input type="text" id="numero_interior" placeholder="No. Int.">
+                    </div>
+                    <div class="form-group">
+                        <label>Colonia:</label>
+                        <input type="text" id="colonia" placeholder="Colonia">
+                    </div>
+                    <div class="form-group">
+                        <label>Código Postal:</label>
+                        <input type="text" id="codigo_postal" placeholder="5 dígitos" maxlength="5">
+                    </div>
+                    <div class="form-group">
+                        <label>Municipio/Delegación:</label>
+                        <input type="text" id="municipio" placeholder="Municipio">
+                    </div>
+                    <div class="form-group">
+                        <label>Estado:</label>
+                        <input type="text" id="estado" placeholder="Estado">
+                    </div>
+                    <div class="form-group">
+                        <label>Entidad Federativa:</label>
+                        <input type="text" id="entidad_federativa" placeholder="Entidad federativa">
+                    </div>
+                    <div class="form-group full-width">
+                        <label>Dirección Completa (Resumen):</label>
+                        <input type="text" id="direccion" placeholder="Dirección completa">
+                    </div>
                 </div>
-                
-                <div class="form-group">
-                    <label>Edad:</label>
-                    <input type="number" id="edad" placeholder="Años">
+            </div>
+
+            <div id="vehiculo" class="tab-content">
+                <h3>Información Vehicular</h3>
+                <div class="data-grid">
+                    <div class="form-group">
+                        <label>Placa:</label>
+                        <input type="text" id="placa" placeholder="Placa vehicular">
+                    </div>
+                    <div class="form-group">
+                        <label>Serie/VIN:</label>
+                        <input type="text" id="serie_vehiculo" placeholder="17 caracteres" maxlength="17">
+                    </div>
+                    <div class="form-group">
+                        <label>Marca:</label>
+                        <input type="text" id="marca_vehiculo" placeholder="Marca del vehículo">
+                    </div>
+                    <div class="form-group">
+                        <label>Modelo:</label>
+                        <input type="text" id="modelo_vehiculo" placeholder="Modelo del vehículo">
+                    </div>
+                    <div class="form-group">
+                        <label>Año:</label>
+                        <input type="text" id="anio_vehiculo" placeholder="Año del vehículo">
+                    </div>
+                    <div class="form-group">
+                        <label>Color:</label>
+                        <input type="text" id="color_vehiculo" placeholder="Color del vehículo">
+                    </div>
+                    <div class="form-group">
+                        <label>Número de Motor:</label>
+                        <input type="text" id="numero_motor" placeholder="Número de motor">
+                    </div>
+                    <div class="form-group">
+                        <label>Estado del Título:</label>
+                        <input type="text" id="estado_titulo" placeholder="Estado del título">
+                    </div>
                 </div>
-                
-                <div class="form-group">
-                    <label>Sexo:</label>
-                    <select id="sexo">
-                        <option value="">Seleccionar</option>
-                        <option value="M">M - Masculino</option>
-                        <option value="F">F - Femenino</option>
-                    </select>
-                </div>
-                
-                <div class="form-group full-width">
-                    <label>Dirección:</label>
-                    <input type="text" id="direccion" placeholder="Calle, número, colonia">
-                </div>
-                
-                <div class="form-group">
-                    <label>Estado:</label>
-                    <input type="text" id="estado" placeholder="Estado de la República">
-                </div>
-                
-                <div class="form-group">
-                    <label>Código Postal:</label>
-                    <input type="text" id="codigo_postal" placeholder="5 dígitos" maxlength="5">
-                </div>
-                
-                <div class="form-group">
-                    <label>Serie Vehículo (VIN):</label>
-                    <input type="text" id="serie_vehiculo" placeholder="17 caracteres" maxlength="17">
-                </div>
-                
-                <div class="form-group">
-                    <label>Estado del Título:</label>
-                    <input type="text" id="estado_titulo" placeholder="Estado del título">
-                </div>
-                
-                <div class="form-group">
-                    <label>Tipo de Documento:</label>
-                    <select id="tipo_documento">
-                        <option value="Otro">Otro</option>
-                        <option value="Manifiesto">Manifiesto</option>
-                        <option value="Título Vehicular">Título Vehicular</option>
-                        <option value="Identificación">Identificación</option>
-                    </select>
-                </div>
-                
-                <div class="form-group">
-                    <label>Confianza OCR:</label>
-                    <input type="text" id="confidence_promedio" readonly class="readonly">
-                </div>
-                
-                <div class="form-group">
-                    <label>Fecha de Procesamiento:</label>
-                    <input type="text" id="fecha_procesamiento" readonly class="readonly">
-                </div>
-                
-                <div class="form-group">
-                    <label>Archivo:</label>
-                    <input type="text" id="nombre_archivo" readonly class="readonly">
-                </div>
-                
-                <div class="form-group full-width">
-                    <label>Notas:</label>
-                    <textarea id="notas" rows="2" placeholder="Notas adicionales o errores detectados"></textarea>
-                </div>
-                
-                <div class="form-group full-width">
-                    <label>Texto OCR Completo:</label>
-                    <textarea id="ocr_texto" rows="6" readonly class="readonly"></textarea>
+            </div>
+
+            <div id="ocr" class="tab-content">
+                <h3>Texto OCR Completo y Notas</h3>
+                <div class="data-grid">
+                    <div class="form-group full-width">
+                        <label>Notas y Errores Detectados:</label>
+                        <textarea id="notas" rows="3" placeholder="Notas adicionales o errores detectados"></textarea>
+                    </div>
+                    <div class="form-group full-width">
+                        <label>Observaciones:</label>
+                        <textarea id="observaciones" rows="3" placeholder="Observaciones generales"></textarea>
+                    </div>
+                    <div class="form-group full-width">
+                        <label>Texto OCR Completo (Todo el texto extraído):</label>
+                        <textarea id="ocr_texto" rows="10" readonly class="readonly"></textarea>
+                    </div>
                 </div>
             </div>
 
             <div class="button-group">
-                <button onclick="guardarCambios()" class="btn-primary">💾 Guardar Cambios</button>
+                <button onclick="guardarCambios()" class="btn-primary">💾 Guardar Todos los Cambios</button>
                 <button onclick="descargarTXT()" class="btn-secondary">📄 Descargar TXT</button>
                 <button onclick="descargarCSV()" class="btn-secondary">📊 Descargar CSV</button>
                 <button onclick="eliminarRegistro()" class="btn-danger">🗑️ Eliminar Registro</button>
@@ -139,8 +259,9 @@
                         <tr>
                             <th>ID</th>
                             <th>Nombre</th>
+                            <th>CURP</th>
                             <th>Tipo</th>
-                            <th>VIN</th>
+                            <th>Placa</th>
                             <th>Fecha Proc.</th>
                             <th>Confianza</th>
                             <th>Acciones</th>
@@ -151,8 +272,9 @@
                         <tr>
                             <td>{{ registro[0] }}</td>
                             <td>{{ registro[1] or 'N/A' }}</td>
+                            <td>{{ registro[16] or 'N/A' }}</td>
                             <td>{{ registro[10] or 'N/A' }}</td>
-                            <td>{{ registro[6] or 'N/A' }}</td>
+                            <td>{{ registro[19] or 'N/A' }}</td>
                             <td>{{ registro[11] }}</td>
                             <td>
                                 <span class="confidence-badge {% if registro[14] >= 80 %}high{% elif registro[14] >= 60 %}medium{% else %}low{% endif %}">
@@ -176,6 +298,19 @@
     <script>
         let currentRecordId = null;
 
+        function openTab(evt, tabName) {
+            const tabcontent = document.getElementsByClassName("tab-content");
+            for (let i = 0; i < tabcontent.length; i++) {
+                tabcontent[i].style.display = "none";
+            }
+            const tabbuttons = document.getElementsByClassName("tab-button");
+            for (let i = 0; i < tabbuttons.length; i++) {
+                tabbuttons[i].className = tabbuttons[i].className.replace(" active", "");
+            }
+            document.getElementById(tabName).style.display = "block";
+            evt.currentTarget.className += " active";
+        }
+
         document.getElementById('fileInput').addEventListener('change', function(e) {
             const fileName = e.target.files[0]?.name || 'Seleccionar imagen (JPG/PNG)';
             document.getElementById('fileName').textContent = fileName;
@@ -197,7 +332,7 @@
             formData.append('file', fileInput.files[0]);
             
             statusDiv.className = 'status-message info';
-            statusDiv.textContent = '🔄 Procesando imagen con OCR...';
+            statusDiv.textContent = '🔄 Procesando imagen con OCR... Extrayendo TODA la información visible...';
             
             try {
                 const response = await fetch('/upload', {
@@ -209,7 +344,7 @@
                 
                 if (response.ok) {
                     statusDiv.className = 'status-message success';
-                    statusDiv.textContent = '✅ OCR procesado exitosamente';
+                    statusDiv.textContent = '✅ OCR procesado exitosamente - Información completa extraída';
                     
                     mostrarDatos(data);
                     currentRecordId = data.id;
@@ -226,22 +361,27 @@
         function mostrarDatos(data) {
             document.getElementById('resultsSection').style.display = 'block';
             
-            document.getElementById('id').value = data.id || '';
-            document.getElementById('nombre').value = data.nombre || '';
-            document.getElementById('fecha_nacimiento').value = data.fecha_nacimiento || '';
-            document.getElementById('edad').value = data.edad || '';
-            document.getElementById('sexo').value = data.sexo || '';
-            document.getElementById('direccion').value = data.direccion || '';
-            document.getElementById('estado').value = data.estado || '';
-            document.getElementById('codigo_postal').value = data.codigo_postal || '';
-            document.getElementById('serie_vehiculo').value = data.serie_vehiculo || '';
-            document.getElementById('estado_titulo').value = data.estado_titulo || '';
-            document.getElementById('tipo_documento').value = data.tipo_documento || 'Otro';
-            document.getElementById('confidence_promedio').value = data.confidence_promedio + '%' || '';
-            document.getElementById('fecha_procesamiento').value = data.fecha_procesamiento || '';
-            document.getElementById('nombre_archivo').value = data.nombre_archivo || '';
-            document.getElementById('notas').value = data.notas || '';
-            document.getElementById('ocr_texto').value = data.ocr_texto || '';
+            const campos = [
+                'id', 'nombre', 'fecha_nacimiento', 'edad', 'sexo', 'direccion', 'estado',
+                'codigo_postal', 'serie_vehiculo', 'estado_titulo', 'tipo_documento',
+                'confidence_promedio', 'fecha_procesamiento', 'nombre_archivo', 'notas',
+                'curp', 'rfc', 'folio', 'placa', 'modelo_vehiculo', 'marca_vehiculo',
+                'color_vehiculo', 'anio_vehiculo', 'numero_motor', 'numero_licencia',
+                'vigencia', 'fecha_expedicion', 'nacionalidad', 'lugar_nacimiento',
+                'estatura', 'peso', 'tipo_sangre', 'ocupacion', 'calle', 'numero_exterior',
+                'numero_interior', 'colonia', 'municipio', 'entidad_federativa', 'observaciones', 'ocr_texto'
+            ];
+            
+            campos.forEach(campo => {
+                const elemento = document.getElementById(campo);
+                if (elemento) {
+                    if (campo === 'confidence_promedio') {
+                        elemento.value = (data[campo] || '') + '%';
+                    } else {
+                        elemento.value = data[campo] || '';
+                    }
+                }
+            });
             
             document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
         }
@@ -263,7 +403,32 @@
                 serie_vehiculo: document.getElementById('serie_vehiculo').value,
                 estado_titulo: document.getElementById('estado_titulo').value,
                 tipo_documento: document.getElementById('tipo_documento').value,
-                notas: document.getElementById('notas').value
+                notas: document.getElementById('notas').value,
+                curp: document.getElementById('curp').value,
+                rfc: document.getElementById('rfc').value,
+                folio: document.getElementById('folio').value,
+                placa: document.getElementById('placa').value,
+                modelo_vehiculo: document.getElementById('modelo_vehiculo').value,
+                marca_vehiculo: document.getElementById('marca_vehiculo').value,
+                color_vehiculo: document.getElementById('color_vehiculo').value,
+                anio_vehiculo: document.getElementById('anio_vehiculo').value,
+                numero_motor: document.getElementById('numero_motor').value,
+                numero_licencia: document.getElementById('numero_licencia').value,
+                vigencia: document.getElementById('vigencia').value,
+                fecha_expedicion: document.getElementById('fecha_expedicion').value,
+                nacionalidad: document.getElementById('nacionalidad').value,
+                lugar_nacimiento: document.getElementById('lugar_nacimiento').value,
+                estatura: document.getElementById('estatura').value,
+                peso: document.getElementById('peso').value,
+                tipo_sangre: document.getElementById('tipo_sangre').value,
+                ocupacion: document.getElementById('ocupacion').value,
+                calle: document.getElementById('calle').value,
+                numero_exterior: document.getElementById('numero_exterior').value,
+                numero_interior: document.getElementById('numero_interior').value,
+                colonia: document.getElementById('colonia').value,
+                municipio: document.getElementById('municipio').value,
+                entidad_federativa: document.getElementById('entidad_federativa').value,
+                observaciones: document.getElementById('observaciones').value
             };
             
             try {
@@ -276,7 +441,7 @@
                 });
                 
                 if (response.ok) {
-                    alert('✅ Registro actualizado exitosamente');
+                    alert('✅ Registro actualizado exitosamente con toda la información');
                     location.reload();
                 } else {
                     alert('❌ Error al actualizar registro');

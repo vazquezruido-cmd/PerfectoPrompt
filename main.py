@@ -40,12 +40,13 @@ ESTADOS_MEXICO = [
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 os.makedirs(RESULTS_FOLDER, exist_ok=True)
 
-# Inicializar base de datos SQLite
+# Inicializar y migrar base de datos SQLite
 def init_db():
-    """Inicializa la base de datos SQLite con la tabla de documentos"""
+    """Inicializa y migra la base de datos SQLite con todos los campos necesarios"""
     conn = sqlite3.connect('registro_vehicular.db')
     cursor = conn.cursor()
     
+    # Crear tabla base si no existe
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS documentos (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -67,8 +68,51 @@ def init_db():
         )
     ''')
     
+    # Obtener columnas existentes
+    cursor.execute("PRAGMA table_info(documentos)")
+    columnas_existentes = {row[1] for row in cursor.fetchall()}
+    
+    # Lista de nuevas columnas a agregar
+    nuevas_columnas = {
+        'curp': 'TEXT',
+        'rfc': 'TEXT',
+        'folio': 'TEXT',
+        'placa': 'TEXT',
+        'modelo_vehiculo': 'TEXT',
+        'marca_vehiculo': 'TEXT',
+        'color_vehiculo': 'TEXT',
+        'anio_vehiculo': 'TEXT',
+        'numero_motor': 'TEXT',
+        'numero_licencia': 'TEXT',
+        'vigencia': 'TEXT',
+        'fecha_expedicion': 'TEXT',
+        'nacionalidad': 'TEXT',
+        'lugar_nacimiento': 'TEXT',
+        'estatura': 'TEXT',
+        'peso': 'TEXT',
+        'tipo_sangre': 'TEXT',
+        'ocupacion': 'TEXT',
+        'calle': 'TEXT',
+        'numero_exterior': 'TEXT',
+        'numero_interior': 'TEXT',
+        'colonia': 'TEXT',
+        'municipio': 'TEXT',
+        'entidad_federativa': 'TEXT',
+        'observaciones': 'TEXT'
+    }
+    
+    # Agregar columnas faltantes (migración automática)
+    for columna, tipo in nuevas_columnas.items():
+        if columna not in columnas_existentes:
+            try:
+                cursor.execute(f"ALTER TABLE documentos ADD COLUMN {columna} {tipo}")
+                print(f"✅ Columna '{columna}' agregada exitosamente")
+            except sqlite3.OperationalError as e:
+                print(f"⚠️ No se pudo agregar columna '{columna}': {e}")
+    
     conn.commit()
     conn.close()
+    print("✅ Base de datos inicializada y migrada correctamente")
 
 # Inicializar BD al arrancar
 init_db()
@@ -180,6 +224,185 @@ def detectar_tipo_documento(texto):
     else:
         return 'Otro'
 
+def extraer_curp(texto):
+    """Extrae CURP - 18 caracteres alfanuméricos"""
+    patron_curp = r'\b[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]{2}\b'
+    match = re.search(patron_curp, texto.upper())
+    return match.group(0) if match else None
+
+def extraer_rfc(texto):
+    """Extrae RFC - 13 caracteres alfanuméricos"""
+    patron_rfc = r'\b[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}\b'
+    match = re.search(patron_rfc, texto.upper())
+    return match.group(0) if match else None
+
+def extraer_folio(texto):
+    """Extrae número de folio del documento"""
+    patrones = [
+        r'(?:FOLIO|NUMERO)[:\s]+([A-Z0-9\-]{5,20})',
+        r'\bFOL[:\s]+([A-Z0-9\-]{5,20})',
+    ]
+    for patron in patrones:
+        match = re.search(patron, texto.upper())
+        if match:
+            return match.group(1).strip()
+    return None
+
+def extraer_placa(texto):
+    """Extrae placa vehicular"""
+    patrones = [
+        r'(?:PLACA|PLACAS)[:\s]+([A-Z0-9\-]{5,10})',
+        r'\b([A-Z]{3}\-\d{3,4})\b',
+        r'\b([A-Z]{3}\d{4})\b'
+    ]
+    for patron in patrones:
+        match = re.search(patron, texto.upper())
+        if match:
+            return match.group(1).strip()
+    return None
+
+def extraer_modelo_vehiculo(texto):
+    """Extrae modelo del vehículo"""
+    patron = r'(?:MODELO|MODEL)[:\s]+([A-Z0-9\s]{3,30})'
+    match = re.search(patron, texto.upper())
+    return match.group(1).strip() if match else None
+
+def extraer_marca_vehiculo(texto):
+    """Extrae marca del vehículo"""
+    marcas_comunes = ['TOYOTA', 'HONDA', 'NISSAN', 'FORD', 'CHEVROLET', 'GM', 'VOLKSWAGEN', 
+                      'MAZDA', 'HYUNDAI', 'KIA', 'BMW', 'MERCEDES', 'AUDI', 'SEAT', 'DODGE']
+    texto_upper = texto.upper()
+    for marca in marcas_comunes:
+        if marca in texto_upper:
+            return marca
+    patron = r'(?:MARCA|BRAND)[:\s]+([A-Z\s]{3,20})'
+    match = re.search(patron, texto_upper)
+    return match.group(1).strip() if match else None
+
+def extraer_color_vehiculo(texto):
+    """Extrae color del vehículo"""
+    colores = ['BLANCO', 'NEGRO', 'GRIS', 'PLATA', 'ROJO', 'AZUL', 'VERDE', 'AMARILLO', 
+               'NARANJA', 'CAFE', 'BEIGE', 'DORADO', 'WHITE', 'BLACK', 'GRAY', 'SILVER', 
+               'RED', 'BLUE', 'GREEN', 'YELLOW']
+    texto_upper = texto.upper()
+    for color in colores:
+        if color in texto_upper:
+            return color
+    patron = r'(?:COLOR)[:\s]+([A-Z\s]{3,20})'
+    match = re.search(patron, texto_upper)
+    return match.group(1).strip() if match else None
+
+def extraer_anio_vehiculo(texto):
+    """Extrae año del vehículo"""
+    patron = r'(?:AÑO|ANO|YEAR|MODELO)[:\s]+(19\d{2}|20\d{2})'
+    match = re.search(patron, texto.upper())
+    return match.group(1) if match else None
+
+def extraer_numero_motor(texto):
+    """Extrae número de motor"""
+    patron = r'(?:MOTOR|ENGINE)[:\s#]+([A-Z0-9\-]{5,25})'
+    match = re.search(patron, texto.upper())
+    return match.group(1).strip() if match else None
+
+def extraer_licencia(texto):
+    """Extrae número de licencia"""
+    patron = r'(?:LICENCIA|LICENSE|LIC)[:\s#]+([A-Z0-9\-]{5,20})'
+    match = re.search(patron, texto.upper())
+    return match.group(1).strip() if match else None
+
+def extraer_vigencia(texto):
+    """Extrae fecha de vigencia"""
+    patron = r'(?:VIGENCIA|VENCE|EXPIRA)[:\s]+(\d{1,2}[-\/]\d{1,2}[-\/]\d{2,4})'
+    match = re.search(patron, texto.upper())
+    return match.group(1) if match else None
+
+def extraer_fecha_expedicion(texto):
+    """Extrae fecha de expedición"""
+    patron = r'(?:EXPEDICION|EMISION|ISSUED)[:\s]+(\d{1,2}[-\/]\d{1,2}[-\/]\d{2,4})'
+    match = re.search(patron, texto.upper())
+    return match.group(1) if match else None
+
+def extraer_nacionalidad(texto):
+    """Extrae nacionalidad"""
+    if 'MEXICANA' in texto.upper() or 'MEXICAN' in texto.upper():
+        return 'MEXICANA'
+    patron = r'(?:NACIONALIDAD|NATIONALITY)[:\s]+([A-Z\s]{5,20})'
+    match = re.search(patron, texto.upper())
+    return match.group(1).strip() if match else None
+
+def extraer_lugar_nacimiento(texto):
+    """Extrae lugar de nacimiento"""
+    patron = r'(?:LUGAR DE NACIMIENTO|NACIMIENTO|BIRTHPLACE)[:\s]+([A-ZÁÉÍÓÚÑ\s,]{5,50})'
+    match = re.search(patron, texto.upper())
+    return match.group(1).strip().title() if match else None
+
+def extraer_estatura(texto):
+    """Extrae estatura"""
+    patron = r'(?:ESTATURA|HEIGHT)[:\s]+(\d{1,3})\s*(?:CM|M|MTS)?'
+    match = re.search(patron, texto.upper())
+    return match.group(1) + ' CM' if match else None
+
+def extraer_peso(texto):
+    """Extrae peso"""
+    patron = r'(?:PESO|WEIGHT)[:\s]+(\d{2,3})\s*(?:KG|K)?'
+    match = re.search(patron, texto.upper())
+    return match.group(1) + ' KG' if match else None
+
+def extraer_tipo_sangre(texto):
+    """Extrae tipo de sangre"""
+    patron = r'\b([ABO][\+\-]|AB[\+\-])\b'
+    match = re.search(patron, texto.upper())
+    return match.group(1) if match else None
+
+def extraer_ocupacion(texto):
+    """Extrae ocupación"""
+    patron = r'(?:OCUPACION|PROFESSION)[:\s]+([A-ZÁÉÍÓÚÑ\s]{5,30})'
+    match = re.search(patron, texto.upper())
+    return match.group(1).strip().title() if match else None
+
+def extraer_componentes_direccion(texto):
+    """Extrae componentes detallados de la dirección"""
+    texto_upper = texto.upper()
+    componentes = {
+        'calle': None,
+        'numero_exterior': None,
+        'numero_interior': None,
+        'colonia': None,
+        'municipio': None
+    }
+    
+    patron_calle = r'(?:CALLE|CALE)[:\s]+([A-Z0-9\s]{3,40})'
+    match = re.search(patron_calle, texto_upper)
+    if match:
+        componentes['calle'] = match.group(1).strip().title()
+    
+    patron_num_ext = r'(?:NUM\.|NUMERO|NO\.|#)[:\s]*EXT[:\s]*([0-9A-Z\-]+)'
+    match = re.search(patron_num_ext, texto_upper)
+    if match:
+        componentes['numero_exterior'] = match.group(1).strip()
+    else:
+        patron_num = r'(?:NUM\.|NUMERO|NO\.|#)[:\s]*([0-9A-Z\-]+)'
+        match = re.search(patron_num, texto_upper)
+        if match:
+            componentes['numero_exterior'] = match.group(1).strip()
+    
+    patron_num_int = r'(?:NUM\.|NUMERO|NO\.)[:\s]*INT[:\s]*([0-9A-Z\-]+)'
+    match = re.search(patron_num_int, texto_upper)
+    if match:
+        componentes['numero_interior'] = match.group(1).strip()
+    
+    patron_colonia = r'(?:COLONIA|COL\.)[:\s]+([A-ZÁÉÍÓÚÑ\s]{3,40})'
+    match = re.search(patron_colonia, texto_upper)
+    if match:
+        componentes['colonia'] = match.group(1).strip().title()
+    
+    patron_municipio = r'(?:MUNICIPIO|DELEGACION)[:\s]+([A-ZÁÉÍÓÚÑ\s]{3,40})'
+    match = re.search(patron_municipio, texto_upper)
+    if match:
+        componentes['municipio'] = match.group(1).strip().title()
+    
+    return componentes
+
 def procesar_ocr(imagen_path):
     """Procesa la imagen con OCR y extrae todos los campos relevantes"""
     try:
@@ -203,7 +426,10 @@ def procesar_ocr(imagen_path):
         confidences = [int(conf) for conf in data['conf'] if int(conf) > 0]
         confidence_promedio = sum(confidences) / len(confidences) if confidences else 0
         
-        # Extraer campos específicos
+        # Extraer componentes de dirección detallados
+        componentes_dir = extraer_componentes_direccion(texto_completo)
+        
+        # Extraer TODOS los campos disponibles
         campos = {
             'nombre': extraer_nombre(texto_completo),
             'fecha_nacimiento': extraer_fecha_nacimiento(texto_completo),
@@ -216,7 +442,32 @@ def procesar_ocr(imagen_path):
             'tipo_documento': detectar_tipo_documento(texto_completo),
             'ocr_texto': texto_completo,
             'confidence_promedio': round(confidence_promedio, 2),
-            'notas': ''
+            'notas': '',
+            'curp': extraer_curp(texto_completo),
+            'rfc': extraer_rfc(texto_completo),
+            'folio': extraer_folio(texto_completo),
+            'placa': extraer_placa(texto_completo),
+            'modelo_vehiculo': extraer_modelo_vehiculo(texto_completo),
+            'marca_vehiculo': extraer_marca_vehiculo(texto_completo),
+            'color_vehiculo': extraer_color_vehiculo(texto_completo),
+            'anio_vehiculo': extraer_anio_vehiculo(texto_completo),
+            'numero_motor': extraer_numero_motor(texto_completo),
+            'numero_licencia': extraer_licencia(texto_completo),
+            'vigencia': extraer_vigencia(texto_completo),
+            'fecha_expedicion': extraer_fecha_expedicion(texto_completo),
+            'nacionalidad': extraer_nacionalidad(texto_completo),
+            'lugar_nacimiento': extraer_lugar_nacimiento(texto_completo),
+            'estatura': extraer_estatura(texto_completo),
+            'peso': extraer_peso(texto_completo),
+            'tipo_sangre': extraer_tipo_sangre(texto_completo),
+            'ocupacion': extraer_ocupacion(texto_completo),
+            'calle': componentes_dir['calle'],
+            'numero_exterior': componentes_dir['numero_exterior'],
+            'numero_interior': componentes_dir['numero_interior'],
+            'colonia': componentes_dir['colonia'],
+            'municipio': componentes_dir['municipio'],
+            'entidad_federativa': extraer_estado(texto_completo),
+            'observaciones': ''
         }
         
         # Calcular edad si hay fecha de nacimiento
@@ -282,15 +533,27 @@ def upload_file():
             INSERT INTO documentos 
             (nombre, fecha_nacimiento, direccion, estado, codigo_postal, 
              serie_vehiculo, estado_titulo, sexo, edad, tipo_documento, 
-             fecha_procesamiento, nombre_archivo, ocr_texto, confidence_promedio, notas)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             fecha_procesamiento, nombre_archivo, ocr_texto, confidence_promedio, notas,
+             curp, rfc, folio, placa, modelo_vehiculo, marca_vehiculo, color_vehiculo,
+             anio_vehiculo, numero_motor, numero_licencia, vigencia, fecha_expedicion,
+             nacionalidad, lugar_nacimiento, estatura, peso, tipo_sangre, ocupacion,
+             calle, numero_exterior, numero_interior, colonia, municipio, entidad_federativa, observaciones)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ''', (
             campos['nombre'], campos['fecha_nacimiento'], campos['direccion'],
             campos['estado'], campos['codigo_postal'], campos['serie_vehiculo'],
             campos['estado_titulo'], campos['sexo'], campos['edad'],
             campos['tipo_documento'], campos['fecha_procesamiento'],
             campos['nombre_archivo'], campos['ocr_texto'],
-            campos['confidence_promedio'], campos['notas']
+            campos['confidence_promedio'], campos['notas'],
+            campos['curp'], campos['rfc'], campos['folio'], campos['placa'],
+            campos['modelo_vehiculo'], campos['marca_vehiculo'], campos['color_vehiculo'],
+            campos['anio_vehiculo'], campos['numero_motor'], campos['numero_licencia'],
+            campos['vigencia'], campos['fecha_expedicion'], campos['nacionalidad'],
+            campos['lugar_nacimiento'], campos['estatura'], campos['peso'],
+            campos['tipo_sangre'], campos['ocupacion'], campos['calle'],
+            campos['numero_exterior'], campos['numero_interior'], campos['colonia'],
+            campos['municipio'], campos['entidad_federativa'], campos['observaciones']
         ))
         
         registro_id = cursor.lastrowid
@@ -315,13 +578,26 @@ def update_record(id):
         UPDATE documentos SET
             nombre=?, fecha_nacimiento=?, direccion=?, estado=?, codigo_postal=?,
             serie_vehiculo=?, estado_titulo=?, sexo=?, edad=?, tipo_documento=?,
-            notas=?
+            notas=?, curp=?, rfc=?, folio=?, placa=?, modelo_vehiculo=?,
+            marca_vehiculo=?, color_vehiculo=?, anio_vehiculo=?, numero_motor=?,
+            numero_licencia=?, vigencia=?, fecha_expedicion=?, nacionalidad=?,
+            lugar_nacimiento=?, estatura=?, peso=?, tipo_sangre=?, ocupacion=?,
+            calle=?, numero_exterior=?, numero_interior=?, colonia=?, municipio=?,
+            entidad_federativa=?, observaciones=?
         WHERE id=?
     ''', (
         data.get('nombre'), data.get('fecha_nacimiento'), data.get('direccion'),
         data.get('estado'), data.get('codigo_postal'), data.get('serie_vehiculo'),
         data.get('estado_titulo'), data.get('sexo'), data.get('edad'),
-        data.get('tipo_documento'), data.get('notas'), id
+        data.get('tipo_documento'), data.get('notas'),
+        data.get('curp'), data.get('rfc'), data.get('folio'), data.get('placa'),
+        data.get('modelo_vehiculo'), data.get('marca_vehiculo'), data.get('color_vehiculo'),
+        data.get('anio_vehiculo'), data.get('numero_motor'), data.get('numero_licencia'),
+        data.get('vigencia'), data.get('fecha_expedicion'), data.get('nacionalidad'),
+        data.get('lugar_nacimiento'), data.get('estatura'), data.get('peso'),
+        data.get('tipo_sangre'), data.get('ocupacion'), data.get('calle'),
+        data.get('numero_exterior'), data.get('numero_interior'), data.get('colonia'),
+        data.get('municipio'), data.get('entidad_federativa'), data.get('observaciones'), id
     ))
     
     conn.commit()
@@ -368,24 +644,59 @@ def download_txt(id):
     if not registro:
         return "Registro no encontrado", 404
     
-    # Generar contenido TXT
+    # Generar contenido TXT con TODOS los campos
     contenido = f"""
-=== REGISTRO OCR VEHICULAR ===
+=== REGISTRO OCR VEHICULAR COMPLETO ===
+
+=== INFORMACIÓN DEL DOCUMENTO ===
 ID: {registro[0]}
-Nombre: {registro[1] or 'N/A'}
-Fecha de Nacimiento: {registro[2] or 'N/A'}
-Dirección: {registro[3] or 'N/A'}
-Estado: {registro[4] or 'N/A'}
-Código Postal: {registro[5] or 'N/A'}
-Serie Vehículo (VIN): {registro[6] or 'N/A'}
-Estado del Título: {registro[7] or 'N/A'}
-Sexo: {registro[8] or 'N/A'}
-Edad: {registro[9] or 'N/A'}
 Tipo de Documento: {registro[10] or 'N/A'}
+Folio: {registro[18] or 'N/A'}
+Fecha de Expedición: {registro[27] or 'N/A'}
+Vigencia: {registro[26] or 'N/A'}
 Fecha de Procesamiento: {registro[11]}
 Archivo: {registro[12]}
-Confianza Promedio: {registro[14]}%
+Confianza Promedio OCR: {registro[14]}%
+
+=== DATOS PERSONALES ===
+Nombre Completo: {registro[1] or 'N/A'}
+CURP: {registro[16] or 'N/A'}
+RFC: {registro[17] or 'N/A'}
+Fecha de Nacimiento: {registro[2] or 'N/A'}
+Edad: {registro[9] or 'N/A'} años
+Sexo: {registro[8] or 'N/A'}
+Nacionalidad: {registro[28] or 'N/A'}
+Lugar de Nacimiento: {registro[29] or 'N/A'}
+Estatura: {registro[30] or 'N/A'}
+Peso: {registro[31] or 'N/A'}
+Tipo de Sangre: {registro[32] or 'N/A'}
+Ocupación: {registro[33] or 'N/A'}
+Número de Licencia: {registro[25] or 'N/A'}
+
+=== DIRECCIÓN COMPLETA ===
+Calle: {registro[34] or 'N/A'}
+Número Exterior: {registro[35] or 'N/A'}
+Número Interior: {registro[36] or 'N/A'}
+Colonia: {registro[37] or 'N/A'}
+Código Postal: {registro[5] or 'N/A'}
+Municipio/Delegación: {registro[38] or 'N/A'}
+Estado: {registro[4] or 'N/A'}
+Entidad Federativa: {registro[39] or 'N/A'}
+Dirección Completa: {registro[3] or 'N/A'}
+
+=== INFORMACIÓN VEHICULAR ===
+Placa: {registro[19] or 'N/A'}
+Serie/VIN: {registro[6] or 'N/A'}
+Marca: {registro[21] or 'N/A'}
+Modelo: {registro[20] or 'N/A'}
+Año: {registro[23] or 'N/A'}
+Color: {registro[22] or 'N/A'}
+Número de Motor: {registro[24] or 'N/A'}
+Estado del Título: {registro[7] or 'N/A'}
+
+=== NOTAS Y OBSERVACIONES ===
 Notas: {registro[15] or 'Ninguna'}
+Observaciones: {registro[40] or 'Ninguna'}
 
 === TEXTO OCR COMPLETO ===
 {registro[13]}
@@ -418,12 +729,18 @@ def download_csv(id):
     if not registro:
         return "Registro no encontrado", 404
     
-    # Crear DataFrame con los datos
+    # Crear DataFrame con TODOS los datos
     columnas = [
         'ID', 'Nombre', 'Fecha_Nacimiento', 'Direccion', 'Estado', 
         'Codigo_Postal', 'Serie_Vehiculo', 'Estado_Titulo', 'Sexo', 
         'Edad', 'Tipo_Documento', 'Fecha_Procesamiento', 'Nombre_Archivo', 
-        'OCR_Texto', 'Confidence_Promedio', 'Notas'
+        'OCR_Texto', 'Confidence_Promedio', 'Notas',
+        'CURP', 'RFC', 'Folio', 'Placa', 'Modelo_Vehiculo', 'Marca_Vehiculo',
+        'Color_Vehiculo', 'Anio_Vehiculo', 'Numero_Motor', 'Numero_Licencia',
+        'Vigencia', 'Fecha_Expedicion', 'Nacionalidad', 'Lugar_Nacimiento',
+        'Estatura', 'Peso', 'Tipo_Sangre', 'Ocupacion', 'Calle',
+        'Numero_Exterior', 'Numero_Interior', 'Colonia', 'Municipio',
+        'Entidad_Federativa', 'Observaciones'
     ]
     
     df = pd.DataFrame([registro], columns=columnas)
@@ -460,7 +777,7 @@ def get_record(id):
     if not registro:
         return jsonify({'error': 'Registro no encontrado'}), 404
     
-    # Convertir a diccionario
+    # Convertir a diccionario con TODOS los campos
     campos = {
         'id': registro[0],
         'nombre': registro[1],
@@ -477,7 +794,32 @@ def get_record(id):
         'nombre_archivo': registro[12],
         'ocr_texto': registro[13],
         'confidence_promedio': registro[14],
-        'notas': registro[15]
+        'notas': registro[15],
+        'curp': registro[16],
+        'rfc': registro[17],
+        'folio': registro[18],
+        'placa': registro[19],
+        'modelo_vehiculo': registro[20],
+        'marca_vehiculo': registro[21],
+        'color_vehiculo': registro[22],
+        'anio_vehiculo': registro[23],
+        'numero_motor': registro[24],
+        'numero_licencia': registro[25],
+        'vigencia': registro[26],
+        'fecha_expedicion': registro[27],
+        'nacionalidad': registro[28],
+        'lugar_nacimiento': registro[29],
+        'estatura': registro[30],
+        'peso': registro[31],
+        'tipo_sangre': registro[32],
+        'ocupacion': registro[33],
+        'calle': registro[34],
+        'numero_exterior': registro[35],
+        'numero_interior': registro[36],
+        'colonia': registro[37],
+        'municipio': registro[38],
+        'entidad_federativa': registro[39],
+        'observaciones': registro[40]
     }
     
     return jsonify(campos)
