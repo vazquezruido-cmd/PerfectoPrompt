@@ -171,9 +171,43 @@ def extraer_vin(texto):
 def extraer_estado(texto):
     """Busca coincidencias con estados de México"""
     texto_upper = texto.upper()
+    
+    # Primero buscar con etiquetas
+    patrones = [
+        r'(?:ESTADO|STATE|ENTIDAD)[:\s]+([A-ZÁÉÍÓÚÑ\s]{5,30})',
+        r'(?:EDO\.|E\.)[:\s]+([A-ZÁÉÍÓÚÑ\s]{5,30})'
+    ]
+    
+    for patron in patrones:
+        match = re.search(patron, texto_upper)
+        if match:
+            estado_candidato = match.group(1).strip()
+            # Buscar coincidencia parcial con estados
+            for estado in ESTADOS_MEXICO:
+                if estado in estado_candidato or estado_candidato in estado:
+                    return estado
+    
+    # Búsqueda directa en todo el texto
     for estado in ESTADOS_MEXICO:
         if estado in texto_upper:
             return estado
+    
+    # Búsqueda con variaciones comunes
+    variaciones = {
+        'CDMX': 'CIUDAD DE MEXICO',
+        'EDOMEX': 'MEXICO',
+        'BC': 'BAJA CALIFORNIA',
+        'BCS': 'BAJA CALIFORNIA SUR',
+        'NL': 'NUEVO LEON',
+        'QRO': 'QUERETARO',
+        'QROO': 'QUINTANA ROO',
+        'SLP': 'SAN LUIS POTOSI'
+    }
+    
+    for abrev, estado_completo in variaciones.items():
+        if abrev in texto_upper:
+            return estado_completo
+    
     return None
 
 def extraer_sexo(texto):
@@ -193,41 +227,85 @@ def extraer_nombre(texto):
     # Palabras a excluir
     excluir = ['IDENTIFICACION', 'CREDENCIAL', 'ELECTOR', 'INE', 'IFE', 'MEXICO', 'ESTADOS', 
                'UNIDOS', 'DOMICILIO', 'VIGENCIA', 'CURP', 'RFC', 'FECHA', 'NACIMIENTO', 
-               'CLAVE', 'ELECTORAL', 'SEXO', 'EDAD', 'PARA', 'VOTAR', 'ANIO', 'REGISTRO']
+               'CLAVE', 'ELECTORAL', 'SEXO', 'EDAD', 'PARA', 'VOTAR', 'ANIO', 'REGISTRO',
+               'INSTITUTO', 'NACIONAL', 'ELECTORAL', 'VOTAR', 'CIUDADANO']
     
-    # Estrategia 1: Buscar con etiqueta NOMBRE
-    patron = r'(?:NOMBRE)[\s:\.]+([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑa-záéíóúñ\s]{8,60})'
-    match = re.search(patron, texto_upper)
-    if match:
-        nombre = re.sub(r'[^A-ZÁÉÍÓÚÑ\s]', '', match.group(1)).strip()
-        if len(nombre) > 8 and not any(e in nombre for e in excluir):
-            return nombre.title()
+    # Estrategia 1: Buscar con etiqueta NOMBRE (más flexible)
+    patrones_nombre = [
+        r'(?:NOMBRE[S]?)[\s:\.]+([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑa-záéíóúñ\s]{8,60})',
+        r'(?:NOM[BRE]*|NAME)[\s:\.]+([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑa-záéíóúñ\s]{8,60})'
+    ]
+    for patron in patrones_nombre:
+        match = re.search(patron, texto_upper)
+        if match:
+            nombre = re.sub(r'[^A-ZÁÉÍÓÚÑ\s]', '', match.group(1)).strip()
+            if len(nombre) > 8 and not any(e in nombre for e in excluir):
+                return nombre.title()
     
     # Estrategia 2: Buscar antes de CURP (2-4 palabras)
-    patron = r'([A-ZÁÉÍÓÚÑ]{3,}\s+[A-ZÁÉÍÓÚÑ]{3,}(?:\s+[A-ZÁÉÍÓÚÑ]{3,})?)\s*CURP'
+    patron = r'([A-ZÁÉÍÓÚÑ]{3,}\s+[A-ZÁÉÍÓÚÑ]{3,}(?:\s+[A-ZÁÉÍÓÚÑ]{3,})?(?:\s+[A-ZÁÉÍÓÚÑ]{3,})?)\s*(?:CURP|C\.U\.R\.P)'
     match = re.search(patron, texto_upper)
     if match:
         nombre = re.sub(r'[^A-ZÁÉÍÓÚÑ\s]', '', match.group(1)).strip()
-        if len(nombre) > 8 and not any(e in nombre for e in excluir):
+        palabras = nombre.split()
+        if len(palabras) >= 2 and not any(e in nombre for e in excluir):
             return nombre.title()
     
-    # Estrategia 3: Buscar línea con 2-3 palabras mayúsculas
+    # Estrategia 3: Buscar después de palabras clave pero antes de CURP
     for linea in lineas:
-        palabras = re.findall(r'[A-ZÁÉÍÓÚÑ]{3,}', linea.upper())
-        if 2 <= len(palabras) <= 3:
-            nombre = ' '.join(palabras)
-            if len(nombre) > 10 and not any(e in nombre for e in excluir):
+        if any(palabra in linea.upper() for palabra in ['NOMBRE', 'NAME', 'APELLIDOS']):
+            # Buscar palabras en mayúscula después de la etiqueta
+            palabras = re.findall(r'[A-ZÁÉÍÓÚÑ]{3,}', linea)
+            nombre_filtrado = [p for p in palabras if p not in excluir and p not in ['NOMBRE', 'NAME', 'APELLIDOS']]
+            if len(nombre_filtrado) >= 2:
+                return ' '.join(nombre_filtrado).title()
+    
+    # Estrategia 4: Buscar línea con 2-4 palabras mayúsculas largas
+    for linea in lineas:
+        palabras = re.findall(r'[A-ZÁÉÍÓÚÑ]{4,}', linea.upper())
+        palabras_filtradas = [p for p in palabras if p not in excluir]
+        if 2 <= len(palabras_filtradas) <= 4:
+            nombre = ' '.join(palabras_filtradas)
+            if len(nombre) > 10:
                 return nombre.title()
     
     return None
 
 def extraer_direccion(texto):
     """Intenta extraer la dirección del documento"""
-    # Buscar patrones cerca de palabras clave de dirección
-    patron = r'(?:CALLE|CALE|AV\.|AVENIDA|DOMICILIO|DIRECCION)[:\s]+([A-Z0-9\s,\.#º]{10,100})'
-    match = re.search(patron, texto.upper())
-    if match:
-        return match.group(1).strip().title()
+    texto_upper = texto.upper()
+    
+    # Patrones de dirección más flexibles
+    patrones_direccion = [
+        r'(?:DOMICILIO|DIRECCION|ADDRESS)[:\s]+([A-Z0-9\s,\.#ºª\-]{10,150})',
+        r'(?:CALLE|CALE|CALL)[:\s]+([A-Z0-9\s,\.#ºª\-]{8,100})',
+        r'(?:AV\.|AVENIDA|AVE)[:\s]+([A-Z0-9\s,\.#ºª\-]{8,100})'
+    ]
+    
+    for patron in patrones_direccion:
+        match = re.search(patron, texto_upper)
+        if match:
+            direccion = match.group(1).strip()
+            # Limpiar la dirección de caracteres extraños
+            direccion = re.sub(r'\s+', ' ', direccion)
+            # Detener en palabras clave que indican fin de dirección
+            for keyword in ['CURP', 'RFC', 'FECHA', 'NACIMIENTO', 'VIGENCIA', 'SEXO']:
+                if keyword in direccion:
+                    direccion = direccion.split(keyword)[0].strip()
+            if len(direccion) > 8:
+                return direccion.title()
+    
+    # Buscar líneas que contengan números y nombres de calle
+    lineas = texto.strip().split('\n')
+    for linea in lineas:
+        linea_upper = linea.upper()
+        # Buscar patrones tipo: "CALLE NOMBRE #123"
+        if any(palabra in linea_upper for palabra in ['CALLE', 'AVENIDA', 'CALZADA', 'BOULEVARD', 'PRIVADA']):
+            if re.search(r'\d+', linea):  # Debe tener números
+                direccion_limpia = re.sub(r'[^A-Z0-9\s,\.#ºª\-]', '', linea_upper)
+                if 10 < len(direccion_limpia) < 150:
+                    return direccion_limpia.title()
+    
     return None
 
 def detectar_tipo_documento(texto):
@@ -246,28 +324,45 @@ def detectar_tipo_documento(texto):
 def extraer_curp(texto):
     """Extrae CURP - 18 caracteres alfanuméricos"""
     texto_upper = texto.upper()
-    texto_limpio = re.sub(r'[\s\-\._]', '', texto_upper)
     
-    # Buscar cerca de etiqueta CURP
-    patron_label = r'(?:CURP|C\.U\.R\.P)[\s:\.\-]*([A-Z0-9\s\-]{18,25})'
+    # Limpiar caracteres que pueden confundir el OCR
+    texto_limpio = re.sub(r'[\s\-\._\|\[\](){}]', '', texto_upper)
+    # Reemplazar caracteres similares comunes del OCR
+    texto_limpio = texto_limpio.replace('O', '0').replace('I', '1').replace('L', '1')
+    
+    # Patrón CURP: 4 letras + 6 dígitos + H/M + 5 letras + 2 alfanuméricos
+    patron_curp = r'[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]{2}'
+    
+    # Estrategia 1: Buscar cerca de etiqueta CURP
+    patron_label = r'(?:CURP|C\.U\.R\.P|C\s*U\s*R\s*P)[\s:\.\-]*([A-Z0-9\s\-\._]{15,25})'
     match = re.search(patron_label, texto_upper)
     if match:
-        curp = re.sub(r'[\s\-\._]', '', match.group(1))
-        if len(curp) == 18 and re.match(r'^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]{2}$', curp):
-            return curp
+        curp_candidato = re.sub(r'[\s\-\._\|\[\](){}]', '', match.group(1))
+        curp_candidato = curp_candidato.replace('O', '0').replace('I', '1').replace('L', '1')
+        if len(curp_candidato) == 18:
+            # Validar formato básico
+            if re.match(r'^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]{2}$', curp_candidato):
+                return curp_candidato
     
-    # Buscar patrón exacto CURP: 4 letras + 6 dígitos + H/M + 5 letras + 2 alfanuméricos
-    patron = r'[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]{2}'
-    match = re.search(patron, texto_limpio)
+    # Estrategia 2: Buscar patrón en texto limpio
+    match = re.search(patron_curp, texto_limpio)
     if match:
         return match.group(0)
     
-    # Buscar línea por línea
+    # Estrategia 3: Buscar línea por línea
     for linea in texto_upper.split('\n'):
-        linea_limpia = re.sub(r'[\s\-\._]', '', linea)
-        match = re.search(patron, linea_limpia)
+        linea_limpia = re.sub(r'[\s\-\._\|\[\](){}]', '', linea)
+        linea_limpia = linea_limpia.replace('O', '0').replace('I', '1').replace('L', '1')
+        match = re.search(patron_curp, linea_limpia)
         if match:
             return match.group(0)
+    
+    # Estrategia 4: Buscar secuencia de exactamente 18 caracteres alfanuméricos
+    patron_18 = r'\b([A-Z0-9]{18})\b'
+    for match in re.finditer(patron_18, texto_limpio):
+        candidato = match.group(1)
+        if re.match(r'^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]{2}$', candidato):
+            return candidato
     
     return None
 
@@ -468,10 +563,12 @@ def procesar_ocr(imagen_path):
         # Calcular confianza estimada
         confidence_promedio = 75.0  # Valor estimado para velocidad
         
-        # Log simplificado
-        print(f"\n=== OCR RÁPIDO ===")
+        # Log para debugging
+        print(f"\n=== OCR PROCESAMIENTO ===")
         print(f"Texto extraído: {len(texto_completo)} caracteres")
-        print(f"===================\n")
+        print(f"Primeras 500 caracteres:")
+        print(texto_completo[:500])
+        print(f"========================\n")
         
         # Usar el texto extraído
         texto_para_extraccion = texto_completo
