@@ -186,25 +186,55 @@ def extraer_sexo(texto):
     return None
 
 def extraer_nombre(texto):
-    """Intenta extraer el nombre completo del documento"""
-    # Buscar patrones cerca de palabras clave
-    patrones = [
-        r'(?:NOMBRE|NAME|TITULAR|PROPIETARIO)[\s:]+([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ\s]{4,50})',
-        r'(?:APELLIDO|APELLIDOS)[\s:]+([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ\s]{4,50})',
-        r'\n([A-ZÁÉÍÓÚÑ]{3,}\s+[A-ZÁÉÍÓÚÑ]{3,}\s+[A-ZÁÉÍÓÚÑ]{3,})\n',  # Tres palabras en mayúsculas en línea separada
-        r'([A-ZÁÉÍÓÚÑ]{3,}\s+[A-ZÁÉÍÓÚÑ]{3,}\s+[A-ZÁÉÍÓÚÑ]{3,})\s*(?:CURP|RFC|FECHA)',  # Antes de CURP/RFC
+    """Intenta extraer el nombre completo del documento con múltiples estrategias"""
+    lineas = texto.strip().split('\n')
+    
+    # Estrategia 1: Buscar después de palabras clave
+    patrones_con_etiqueta = [
+        r'(?:NOMBRE|NAME)[\s:\.]+([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑa-záéíóúñ\s]{5,60})',
+        r'(?:APELLIDOS?)[\s:\.]+([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑa-záéíóúñ\s]{5,60})',
+        r'(?:TITULAR|PROPIETARIO)[\s:\.]+([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑa-záéíóúñ\s]{5,60})',
     ]
     
-    for patron in patrones:
-        match = re.search(patron, texto.upper())
+    texto_upper = texto.upper()
+    for patron in patrones_con_etiqueta:
+        match = re.search(patron, texto_upper)
         if match:
             nombre = match.group(1).strip()
-            # Validar que no sea muy corto y que no contenga números
+            nombre = re.sub(r'[^A-ZÁÉÍÓÚÑ\s]', '', nombre).strip()
             if len(nombre) > 5 and not re.search(r'\d', nombre):
-                # Limpiar caracteres extraños
-                nombre = re.sub(r'[^A-ZÁÉÍÓÚÑ\s]', '', nombre)
-                if len(nombre.strip()) > 5:
-                    return nombre.strip().title()
+                return nombre.title()
+    
+    # Estrategia 2: Buscar líneas con 2-4 palabras todas en mayúsculas
+    for i, linea in enumerate(lineas):
+        linea = linea.strip()
+        # Saltar líneas muy cortas o con números
+        if len(linea) < 8 or re.search(r'\d', linea):
+            continue
+        
+        # Buscar palabras en mayúsculas
+        palabras = re.findall(r'[A-ZÁÉÍÓÚÑ]{2,}', linea.upper())
+        
+        # Verificar si tiene 2-4 palabras (nombre completo típico)
+        if 2 <= len(palabras) <= 4:
+            nombre_candidato = ' '.join(palabras)
+            # Verificar que no sean palabras comunes de documentos
+            palabras_excluir = ['IDENTIFICACION', 'CREDENCIAL', 'PARA', 'VOTAR', 'ELECTOR', 
+                              'INE', 'IFE', 'MEXICO', 'ESTADOS', 'UNIDOS', 'MEXICANOS',
+                              'CURP', 'RFC', 'DOMICILIO', 'VIGENCIA', 'FECHA']
+            if not any(excluir in nombre_candidato for excluir in palabras_excluir):
+                if len(nombre_candidato) > 10:
+                    return nombre_candidato.title()
+    
+    # Estrategia 3: Buscar antes de CURP o RFC
+    patron_antes_curp = r'([A-ZÁÉÍÓÚÑ]{3,}\s+[A-ZÁÉÍÓÚÑ]{3,}(?:\s+[A-ZÁÉÍÓÚÑ]{3,})?)\s*(?:CURP|RFC|C\.U\.R\.P)'
+    match = re.search(patron_antes_curp, texto_upper)
+    if match:
+        nombre = match.group(1).strip()
+        nombre = re.sub(r'[^A-ZÁÉÍÓÚÑ\s]', '', nombre).strip()
+        if len(nombre) > 8:
+            return nombre.title()
+    
     return None
 
 def extraer_direccion(texto):
@@ -230,17 +260,36 @@ def detectar_tipo_documento(texto):
         return 'Otro'
 
 def extraer_curp(texto):
-    """Extrae CURP - 18 caracteres alfanuméricos"""
-    # Primero buscar cerca de la palabra CURP
-    patron_con_label = r'(?:CURP|C\.U\.R\.P\.?)[\s:]+([A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]{2})'
+    """Extrae CURP - 18 caracteres alfanuméricos con limpieza de errores OCR"""
+    texto_limpio = texto.upper()
+    # Limpiar espacios y caracteres especiales que OCR puede insertar
+    texto_limpio = re.sub(r'[\s\-\._]', '', texto_limpio)
+    
+    # Estrategia 1: Buscar cerca de la palabra CURP
+    patron_con_label = r'(?:CURP|CURPO)[\s:\.\-]*([A-Z0-9]{18})'
     match = re.search(patron_con_label, texto.upper())
     if match:
-        return match.group(1)
+        curp_candidato = match.group(1)
+        # Validar formato básico
+        if re.match(r'^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]{2}$', curp_candidato):
+            return curp_candidato
     
-    # Si no, buscar patrón de CURP en todo el texto
-    patron_curp = r'\b[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]{2}\b'
-    match = re.search(patron_curp, texto.upper())
-    return match.group(0) if match else None
+    # Estrategia 2: Buscar patrón de CURP en todo el texto limpio
+    patron_curp = r'[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]{2}'
+    match = re.search(patron_curp, texto_limpio)
+    if match:
+        return match.group(0)
+    
+    # Estrategia 3: Buscar con mayor tolerancia (permitir algunos errores)
+    # Buscar 18 caracteres alfanuméricos consecutivos que empiecen con 4 letras
+    patron_tolerante = r'[A-Z]{4}[A-Z0-9]{14}'
+    matches = re.findall(patron_tolerante, texto_limpio)
+    for match in matches:
+        # Verificar que tenga el formato aproximado de CURP
+        if re.match(r'^[A-Z]{4}\d{6}[HM]', match):
+            return match
+    
+    return None
 
 def extraer_rfc(texto):
     """Extrae RFC - 13 caracteres alfanuméricos"""
@@ -421,80 +470,113 @@ def procesar_ocr(imagen_path):
         # Leer imagen
         img = cv2.imread(imagen_path)
         
-        # Preprocesamiento de imagen para mejorar OCR
+        # Preprocesamiento de imagen para mejorar OCR - Estrategia múltiple
         gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
         
-        # Aplicar múltiples técnicas de preprocesamiento
-        # 1. Aumentar contraste
-        gray = cv2.equalizeHist(gray)
+        # Crear múltiples versiones preprocesadas
+        # Versión 1: Con ecualización de histograma y denoising
+        gray_v1 = gray.copy()
+        gray_v1 = cv2.equalizeHist(gray_v1)
+        gray_v1 = cv2.fastNlMeansDenoising(gray_v1, None, 10, 7, 21)
+        gray_v1 = cv2.threshold(gray_v1, 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)[1]
         
-        # 2. Reducir ruido
-        gray = cv2.fastNlMeansDenoising(gray, None, 10, 7, 21)
+        # Versión 2: Binarización adaptativa (mejor para iluminación irregular)
+        gray_v2 = gray.copy()
+        gray_v2 = cv2.GaussianBlur(gray_v2, (5, 5), 0)
+        gray_v2 = cv2.adaptiveThreshold(gray_v2, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, 
+                                        cv2.THRESH_BINARY, 11, 2)
         
-        # 3. Binarización OTSU
-        gray = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)[1]
+        # Versión 3: Con aumento de contraste CLAHE
+        gray_v3 = gray.copy()
+        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8,8))
+        gray_v3 = clahe.apply(gray_v3)
+        gray_v3 = cv2.threshold(gray_v3, 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)[1]
         
-        # 4. Redimensionar para mejorar OCR (escalar 2x)
+        # Redimensionar todas las versiones
         height, width = gray.shape
-        gray = cv2.resize(gray, (width * 2, height * 2), interpolation=cv2.INTER_CUBIC)
+        scale_factor = 2
+        new_size = (width * scale_factor, height * scale_factor)
         
-        # Convertir a PIL Image
-        pil_img = Image.fromarray(gray)
+        gray_v1 = cv2.resize(gray_v1, new_size, interpolation=cv2.INTER_CUBIC)
+        gray_v2 = cv2.resize(gray_v2, new_size, interpolation=cv2.INTER_CUBIC)
+        gray_v3 = cv2.resize(gray_v3, new_size, interpolation=cv2.INTER_CUBIC)
         
-        # Configuración personalizada de tesseract para mejor extracción
-        custom_config = r'--oem 3 --psm 6'
+        # Intentar OCR con cada versión y combinar resultados
+        textos = []
+        configs = [
+            r'--oem 3 --psm 6',  # Asume bloque de texto uniforme
+            r'--oem 3 --psm 4',  # Columna de texto
+            r'--oem 3 --psm 3',  # Automático
+        ]
         
-        # Extraer texto completo con pytesseract (español e inglés)
-        texto_completo = pytesseract.image_to_string(pil_img, lang='spa+eng', config=custom_config)
+        for gray_version in [gray_v1, gray_v2, gray_v3]:
+            pil_img = Image.fromarray(gray_version)
+            for config in configs:
+                try:
+                    texto = pytesseract.image_to_string(pil_img, lang='spa+eng', config=config)
+                    if texto.strip():
+                        textos.append(texto)
+                except:
+                    continue
         
-        # Extraer datos estructurados con información de confianza
-        data = pytesseract.image_to_data(pil_img, lang='spa+eng', output_type=pytesseract.Output.DICT)
+        # Usar la versión con mejor resultado (más texto reconocido)
+        texto_completo = max(textos, key=len) if textos else ""
+        
+        # También combinar todos los textos para mayor cobertura
+        texto_combinado = '\n'.join(textos)
+        
+        # Usar la mejor versión para análisis de datos
+        pil_img_final = Image.fromarray(gray_v1)
+        data = pytesseract.image_to_data(pil_img_final, lang='spa+eng', output_type=pytesseract.Output.DICT)
         
         # Calcular confianza promedio (solo valores > 0)
         confidences = [int(conf) for conf in data['conf'] if int(conf) > 0]
         confidence_promedio = sum(confidences) / len(confidences) if confidences else 0
         
-        # Extraer componentes de dirección detallados
-        componentes_dir = extraer_componentes_direccion(texto_completo)
+        # Usar texto combinado para mejor extracción
+        texto_para_extraccion = texto_combinado if texto_combinado else texto_completo
         
-        # Extraer TODOS los campos disponibles
+        # Extraer componentes de dirección detallados
+        componentes_dir = extraer_componentes_direccion(texto_para_extraccion)
+        
+        # Extraer TODOS los campos disponibles usando el texto combinado
         campos = {
-            'nombre': extraer_nombre(texto_completo),
-            'fecha_nacimiento': extraer_fecha_nacimiento(texto_completo),
-            'direccion': extraer_direccion(texto_completo),
-            'estado': extraer_estado(texto_completo),
-            'codigo_postal': extraer_codigo_postal(texto_completo),
-            'serie_vehiculo': extraer_vin(texto_completo),
-            'estado_titulo': extraer_estado(texto_completo),
-            'sexo': extraer_sexo(texto_completo),
-            'tipo_documento': detectar_tipo_documento(texto_completo),
+            'nombre': extraer_nombre(texto_para_extraccion),
+            'fecha_nacimiento': extraer_fecha_nacimiento(texto_para_extraccion),
+            'direccion': extraer_direccion(texto_para_extraccion),
+            'estado': extraer_estado(texto_para_extraccion),
+            'codigo_postal': extraer_codigo_postal(texto_para_extraccion),
+            'serie_vehiculo': extraer_vin(texto_para_extraccion),
+            'estado_titulo': extraer_estado(texto_para_extraccion),
+            'sexo': extraer_sexo(texto_para_extraccion),
+            'tipo_documento': detectar_tipo_documento(texto_para_extraccion),
             'ocr_texto': texto_completo,
             'confidence_promedio': round(confidence_promedio, 2),
             'notas': '',
-            'curp': extraer_curp(texto_completo),
-            'rfc': extraer_rfc(texto_completo),
-            'folio': extraer_folio(texto_completo),
-            'placa': extraer_placa(texto_completo),
-            'modelo_vehiculo': extraer_modelo_vehiculo(texto_completo),
-            'marca_vehiculo': extraer_marca_vehiculo(texto_completo),
-            'color_vehiculo': extraer_color_vehiculo(texto_completo),
-            'anio_vehiculo': extraer_anio_vehiculo(texto_completo),
-            'numero_motor': extraer_numero_motor(texto_completo),
-            'numero_licencia': extraer_licencia(texto_completo),
-            'vigencia': extraer_vigencia(texto_completo),
-            'fecha_expedicion': extraer_fecha_expedicion(texto_completo),
-            'nacionalidad': extraer_nacionalidad(texto_completo),
-            'lugar_nacimiento': extraer_lugar_nacimiento(texto_completo),
-            'estatura': extraer_estatura(texto_completo),
-            'peso': extraer_peso(texto_completo),
-            'tipo_sangre': extraer_tipo_sangre(texto_completo),
-            'ocupacion': extraer_ocupacion(texto_completo),
+            'curp': extraer_curp(texto_para_extraccion),
+            'rfc': extraer_rfc(texto_para_extraccion),
+            'folio': extraer_folio(texto_para_extraccion),
+            'placa': extraer_placa(texto_para_extraccion),
+            'modelo_vehiculo': extraer_modelo_vehiculo(texto_para_extraccion),
+            'marca_vehiculo': extraer_marca_vehiculo(texto_para_extraccion),
+            'color_vehiculo': extraer_color_vehiculo(texto_para_extraccion),
+            'anio_vehiculo': extraer_anio_vehiculo(texto_para_extraccion),
+            'numero_motor': extraer_numero_motor(texto_para_extraccion),
+            'numero_licencia': extraer_licencia(texto_para_extraccion),
+            'vigencia': extraer_vigencia(texto_para_extraccion),
+            'fecha_expedicion': extraer_fecha_expedicion(texto_para_extraccion),
+            'nacionalidad': extraer_nacionalidad(texto_para_extraccion),
+            'lugar_nacimiento': extraer_lugar_nacimiento(texto_para_extraccion),
+            'estatura': extraer_estatura(texto_para_extraccion),
+            'peso': extraer_peso(texto_para_extraccion),
+            'tipo_sangre': extraer_tipo_sangre(texto_para_extraccion),
+            'ocupacion': extraer_ocupacion(texto_para_extraccion),
             'calle': componentes_dir['calle'],
             'numero_exterior': componentes_dir['numero_exterior'],
             'numero_interior': componentes_dir['numero_interior'],
             'colonia': componentes_dir['colonia'],
             'municipio': componentes_dir['municipio'],
-            'entidad_federativa': extraer_estado(texto_completo),
+            'entidad_federativa': extraer_estado(texto_para_extraccion),
             'observaciones': ''
         }
         
