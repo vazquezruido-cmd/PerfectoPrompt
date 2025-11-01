@@ -572,7 +572,7 @@ def extraer_componentes_direccion(texto):
     return componentes
 
 def procesar_ocr(imagen_path):
-    """Procesa la imagen con OCR y extrae todos los campos relevantes"""
+    """Procesa la imagen con OCR y extrae todos los campos relevantes - OPTIMIZADO"""
     try:
         # Leer imagen
         img = cv2.imread(imagen_path)
@@ -580,55 +580,27 @@ def procesar_ocr(imagen_path):
         if img is None:
             return None, "Error: No se pudo leer la imagen"
         
-        # Múltiples estrategias de preprocesamiento
+        # Estrategia única optimizada: OTSU threshold (la más efectiva)
         gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        _, thresh = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)
         
-        # Estrategia 1: Escala de grises + threshold adaptativo
-        thresh1 = cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 11, 2)
+        # Convertir a PIL
+        pil_img = Image.fromarray(thresh)
         
-        # Estrategia 2: OTSU
-        _, thresh2 = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)
+        # Configuración óptima de Tesseract
+        config = r'--oem 3 --psm 3'  # Segmentación automática - mejor balance
         
-        # Estrategia 3: Imagen original en escala de grises
+        # Procesar OCR con español
+        try:
+            texto_completo = pytesseract.image_to_string(pil_img, lang='spa', config=config)
+        except Exception as e:
+            # Fallback: intentar con imagen en escala de grises
+            pil_gray = Image.fromarray(gray)
+            texto_completo = pytesseract.image_to_string(pil_gray, lang='spa', config=config)
         
-        # Convertir a PIL todas las versiones
-        pil_img1 = Image.fromarray(thresh1)
-        pil_img2 = Image.fromarray(thresh2)
-        pil_img3 = Image.fromarray(gray)
-        
-        # Configuraciones de Tesseract
-        config1 = r'--oem 3 --psm 6'  # Asume un bloque uniforme de texto
-        config2 = r'--oem 3 --psm 3'  # Segmentación automática de página
-        config3 = r'--oem 3 --psm 11' # Encontrar tanto texto como sea posible
-        
-        # Intentar múltiples combinaciones
-        textos = []
-        
-        # Probar con cada imagen y configuración
-        for pil_img in [pil_img1, pil_img2, pil_img3]:
-            for config in [config1, config2, config3]:
-                try:
-                    texto = pytesseract.image_to_string(pil_img, lang='spa', config=config)
-                    if texto and len(texto.strip()) > 10:
-                        textos.append(texto)
-                except:
-                    continue
-        
-        # Si no se obtuvo texto, intentar con imagen original
-        if not textos:
-            try:
-                pil_original = Image.open(imagen_path)
-                texto = pytesseract.image_to_string(pil_original, lang='spa', config=r'--oem 3 --psm 3')
-                if texto:
-                    textos.append(texto)
-            except:
-                pass
-        
-        # Usar el texto más largo obtenido
-        if not textos:
+        # Validar que se obtuvo texto
+        if not texto_completo or len(texto_completo.strip()) < 10:
             return None, "Error: No se pudo extraer texto de la imagen"
-        
-        texto_completo = max(textos, key=len)
         
         # Calcular confianza estimada basada en cantidad de texto
         confidence_promedio = min(95.0, 60.0 + (len(texto_completo) / 10))
