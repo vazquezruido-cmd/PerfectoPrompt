@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OCR Vehicular Avanzado</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🚗 OCR Vehicular Avanzado</h1>
+            <p class="subtitle">Extracción automática de datos de documentos vehiculares e identificaciones</p>
+        </header>
+
+        <div class="upload-section">
+            <h2>Subir Documento</h2>
+            <form id="uploadForm" enctype="multipart/form-data">
+                <div class="file-input-wrapper">
+                    <input type="file" id="fileInput" name="file" accept=".jpg,.jpeg,.png" required>
+                    <label for="fileInput" class="file-label">
+                        <span id="fileName">Seleccionar imagen (JPG/PNG)</span>
+                    </label>
+                    <button type="submit" class="btn-primary">Procesar OCR</button>
+                </div>
+            </form>
+            <div id="uploadStatus" class="status-message"></div>
+        </div>
+
+        <div id="resultsSection" class="results-section" style="display: none;">
+            <h2>Datos Extraídos</h2>
+            
+            <div class="data-grid">
+                <div class="form-group">
+                    <label>ID:</label>
+                    <input type="text" id="id" readonly class="readonly">
+                </div>
+                
+                <div class="form-group">
+                    <label>Nombre Completo:</label>
+                    <input type="text" id="nombre" placeholder="Nombre completo">
+                </div>
+                
+                <div class="form-group">
+                    <label>Fecha de Nacimiento:</label>
+                    <input type="date" id="fecha_nacimiento" placeholder="YYYY-MM-DD">
+                </div>
+                
+                <div class="form-group">
+                    <label>Edad:</label>
+                    <input type="number" id="edad" placeholder="Años">
+                </div>
+                
+                <div class="form-group">
+                    <label>Sexo:</label>
+                    <select id="sexo">
+                        <option value="">Seleccionar</option>
+                        <option value="M">M - Masculino</option>
+                        <option value="F">F - Femenino</option>
+                    </select>
+                </div>
+                
+                <div class="form-group full-width">
+                    <label>Dirección:</label>
+                    <input type="text" id="direccion" placeholder="Calle, número, colonia">
+                </div>
+                
+                <div class="form-group">
+                    <label>Estado:</label>
+                    <input type="text" id="estado" placeholder="Estado de la República">
+                </div>
+                
+                <div class="form-group">
+                    <label>Código Postal:</label>
+                    <input type="text" id="codigo_postal" placeholder="5 dígitos" maxlength="5">
+                </div>
+                
+                <div class="form-group">
+                    <label>Serie Vehículo (VIN):</label>
+                    <input type="text" id="serie_vehiculo" placeholder="17 caracteres" maxlength="17">
+                </div>
+                
+                <div class="form-group">
+                    <label>Estado del Título:</label>
+                    <input type="text" id="estado_titulo" placeholder="Estado del título">
+                </div>
+                
+                <div class="form-group">
+                    <label>Tipo de Documento:</label>
+                    <select id="tipo_documento">
+                        <option value="Otro">Otro</option>
+                        <option value="Manifiesto">Manifiesto</option>
+                        <option value="Título Vehicular">Título Vehicular</option>
+                        <option value="Identificación">Identificación</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label>Confianza OCR:</label>
+                    <input type="text" id="confidence_promedio" readonly class="readonly">
+                </div>
+                
+                <div class="form-group">
+                    <label>Fecha de Procesamiento:</label>
+                    <input type="text" id="fecha_procesamiento" readonly class="readonly">
+                </div>
+                
+                <div class="form-group">
+                    <label>Archivo:</label>
+                    <input type="text" id="nombre_archivo" readonly class="readonly">
+                </div>
+                
+                <div class="form-group full-width">
+                    <label>Notas:</label>
+                    <textarea id="notas" rows="2" placeholder="Notas adicionales o errores detectados"></textarea>
+                </div>
+                
+                <div class="form-group full-width">
+                    <label>Texto OCR Completo:</label>
+                    <textarea id="ocr_texto" rows="6" readonly class="readonly"></textarea>
+                </div>
+            </div>
+
+            <div class="button-group">
+                <button onclick="guardarCambios()" class="btn-primary">💾 Guardar Cambios</button>
+                <button onclick="descargarTXT()" class="btn-secondary">📄 Descargar TXT</button>
+                <button onclick="descargarCSV()" class="btn-secondary">📊 Descargar CSV</button>
+                <button onclick="eliminarRegistro()" class="btn-danger">🗑️ Eliminar Registro</button>
+                <button onclick="limpiarFormulario()" class="btn-secondary">🔄 Nuevo Documento</button>
+            </div>
+        </div>
+
+        <div class="history-section">
+            <h2>📋 Historial de Registros</h2>
+            <div class="table-responsive">
+                {% if registros %}
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Nombre</th>
+                            <th>Tipo</th>
+                            <th>VIN</th>
+                            <th>Fecha Proc.</th>
+                            <th>Confianza</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for registro in registros %}
+                        <tr>
+                            <td>{{ registro[0] }}</td>
+                            <td>{{ registro[1] or 'N/A' }}</td>
+                            <td>{{ registro[10] or 'N/A' }}</td>
+                            <td>{{ registro[6] or 'N/A' }}</td>
+                            <td>{{ registro[11] }}</td>
+                            <td>
+                                <span class="confidence-badge {% if registro[14] >= 80 %}high{% elif registro[14] >= 60 %}medium{% else %}low{% endif %}">
+                                    {{ registro[14] }}%
+                                </span>
+                            </td>
+                            <td>
+                                <button onclick="cargarRegistro({{ registro[0] }})" class="btn-small">✏️ Editar</button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p class="no-data">No hay registros procesados aún. Sube tu primer documento.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentRecordId = null;
+
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const fileName = e.target.files[0]?.name || 'Seleccionar imagen (JPG/PNG)';
+            document.getElementById('fileName').textContent = fileName;
+        });
+
+        document.getElementById('uploadForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const fileInput = document.getElementById('fileInput');
+            const statusDiv = document.getElementById('uploadStatus');
+            
+            if (!fileInput.files[0]) {
+                statusDiv.className = 'status-message error';
+                statusDiv.textContent = 'Por favor selecciona un archivo';
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            
+            statusDiv.className = 'status-message info';
+            statusDiv.textContent = '🔄 Procesando imagen con OCR...';
+            
+            try {
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    statusDiv.className = 'status-message success';
+                    statusDiv.textContent = '✅ OCR procesado exitosamente';
+                    
+                    mostrarDatos(data);
+                    currentRecordId = data.id;
+                } else {
+                    statusDiv.className = 'status-message error';
+                    statusDiv.textContent = '❌ Error: ' + data.error;
+                }
+            } catch (error) {
+                statusDiv.className = 'status-message error';
+                statusDiv.textContent = '❌ Error al procesar: ' + error.message;
+            }
+        });
+
+        function mostrarDatos(data) {
+            document.getElementById('resultsSection').style.display = 'block';
+            
+            document.getElementById('id').value = data.id || '';
+            document.getElementById('nombre').value = data.nombre || '';
+            document.getElementById('fecha_nacimiento').value = data.fecha_nacimiento || '';
+            document.getElementById('edad').value = data.edad || '';
+            document.getElementById('sexo').value = data.sexo || '';
+            document.getElementById('direccion').value = data.direccion || '';
+            document.getElementById('estado').value = data.estado || '';
+            document.getElementById('codigo_postal').value = data.codigo_postal || '';
+            document.getElementById('serie_vehiculo').value = data.serie_vehiculo || '';
+            document.getElementById('estado_titulo').value = data.estado_titulo || '';
+            document.getElementById('tipo_documento').value = data.tipo_documento || 'Otro';
+            document.getElementById('confidence_promedio').value = data.confidence_promedio + '%' || '';
+            document.getElementById('fecha_procesamiento').value = data.fecha_procesamiento || '';
+            document.getElementById('nombre_archivo').value = data.nombre_archivo || '';
+            document.getElementById('notas').value = data.notas || '';
+            document.getElementById('ocr_texto').value = data.ocr_texto || '';
+            
+            document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        async function guardarCambios() {
+            if (!currentRecordId) {
+                alert('No hay registro activo para guardar');
+                return;
+            }
+            
+            const data = {
+                nombre: document.getElementById('nombre').value,
+                fecha_nacimiento: document.getElementById('fecha_nacimiento').value,
+                edad: document.getElementById('edad').value,
+                sexo: document.getElementById('sexo').value,
+                direccion: document.getElementById('direccion').value,
+                estado: document.getElementById('estado').value,
+                codigo_postal: document.getElementById('codigo_postal').value,
+                serie_vehiculo: document.getElementById('serie_vehiculo').value,
+                estado_titulo: document.getElementById('estado_titulo').value,
+                tipo_documento: document.getElementById('tipo_documento').value,
+                notas: document.getElementById('notas').value
+            };
+            
+            try {
+                const response = await fetch(`/update/${currentRecordId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+                
+                if (response.ok) {
+                    alert('✅ Registro actualizado exitosamente');
+                    location.reload();
+                } else {
+                    alert('❌ Error al actualizar registro');
+                }
+            } catch (error) {
+                alert('❌ Error: ' + error.message);
+            }
+        }
+
+        async function eliminarRegistro() {
+            if (!currentRecordId) {
+                alert('No hay registro activo para eliminar');
+                return;
+            }
+            
+            if (!confirm('¿Estás seguro de eliminar este registro? Esta acción no se puede deshacer.')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/delete/${currentRecordId}`, {
+                    method: 'POST'
+                });
+                
+                if (response.ok) {
+                    alert('✅ Registro eliminado exitosamente');
+                    location.reload();
+                } else {
+                    alert('❌ Error al eliminar registro');
+                }
+            } catch (error) {
+                alert('❌ Error: ' + error.message);
+            }
+        }
+
+        function descargarTXT() {
+            if (!currentRecordId) {
+                alert('No hay registro activo para descargar');
+                return;
+            }
+            window.location.href = `/download/txt/${currentRecordId}`;
+        }
+
+        function descargarCSV() {
+            if (!currentRecordId) {
+                alert('No hay registro activo para descargar');
+                return;
+            }
+            window.location.href = `/download/csv/${currentRecordId}`;
+        }
+
+        async function cargarRegistro(id) {
+            try {
+                const response = await fetch(`/get_record/${id}`);
+                const data = await response.json();
+                
+                if (response.ok) {
+                    mostrarDatos(data);
+                    currentRecordId = data.id;
+                } else {
+                    alert('❌ Error al cargar registro');
+                }
+            } catch (error) {
+                alert('❌ Error: ' + error.message);
+            }
+        }
+
+        function limpiarFormulario() {
+            currentRecordId = null;
+            document.getElementById('uploadForm').reset();
+            document.getElementById('fileName').textContent = 'Seleccionar imagen (JPG/PNG)';
+            document.getElementById('resultsSection').style.display = 'none';
+            document.getElementById('uploadStatus').textContent = '';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    </script>
+</body>
+</html>
